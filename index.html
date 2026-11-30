@@ -172,6 +172,7 @@
   .tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;font:inherit;font-weight:700;font-size:17px;padding:13px 10px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:50px}.tabs button[aria-pressed=true]{background:#0B5D5A;border-color:#0B5D5A;color:#fff}.tabhide{display:none!important}.llhead{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:15px}#ll-charts h3{font-size:15px;margin:16px 0 4px}
   .cbox{border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;margin-top:14px;background:var(--card)}.ct{font-weight:700;font-size:16px}.cs{font-size:13px;color:var(--faint);margin:2px 0 8px}.cn{font-size:12.5px;color:var(--faint);margin-top:8px;line-height:1.4}
   .leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;margin:2px 0 8px}.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .loginhint{margin-top:8px;padding:12px 14px;border:2px solid #0B5D5A;border-radius:12px;background:#eef5f4;font-size:16px;line-height:1.6}.loginhint b{color:#0B5D5A}
   .sqhelp{margin-top:10px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.sqhelp .linkbtn{min-height:44px;font-weight:700}.sqhelp small{flex-basis:100%;color:var(--muted,#667)}
   .hcpbox{margin-top:8px;border:2px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}.hcpbox .hh{font-size:13px;font-weight:700;padding:8px 12px;color:#0B5D5A}.hcpbox .hr{display:block;width:100%;text-align:left;font:inherit;font-size:15px;padding:10px 12px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:48px}.hcpbox .hr:hover,.hcpbox .hr:focus{background:rgba(11,93,90,.14)}.hcpbox .hr small{display:block;opacity:.75;font-size:13px}.hcpbox .hn{padding:10px 12px;font-size:14px;border-top:1px solid var(--line)}.hcplinked{font-size:13px;font-weight:700;color:#0B5D5A;margin-top:6px}
   .crow{display:grid;grid-template-columns:1fr 150px auto;gap:8px;align-items:center;margin-bottom:8px}@media(max-width:560px){.crow{grid-template-columns:1fr 1fr}.crow input[type=text]{grid-column:1/-1}}
@@ -373,7 +374,8 @@
     <h3>Saved estimates</h3>
     <div id="saved-auth"></div>
     <div id="saved-main">
-    <div style="margin-top:10px"><label class="lbl" for="saved-q">Search by name or address</label><input type="text" id="saved-q" autocomplete="off"></div>
+    <div class="fields" style="margin-top:10px"><div><label class="lbl" for="saved-q">Search by name or address</label><input type="text" id="saved-q" autocomplete="off"></div>
+    <div><label class="lbl" for="saved-who">Whose estimates</label><select id="saved-who"><option value="">Everyone</option></select></div></div>
     <div id="saved-list" style="margin-top:8px"></div>
     </div>
   </section>
@@ -1149,8 +1151,7 @@ document.addEventListener("input",function(e){
     var rr=priced(), tt=totals(rr); renderGrecOut(grecRun(rr,tt));
     return;
   }
-  if(t.id==="saved-q"){renderSavedList();return;}
-  if(t.id==="saved-by"){try{localStorage.setItem(USER_KEY,t.value.trim());}catch(err){}return;}
+  if(t.id==="saved-q"||t.id==="saved-who"){renderSavedList();return;}
   var m={"s-drill":"drill","s-md":"md","s-ded":"ded","s-pct":"pct","s-grecva":"grecVA","s-grecmd":"grecMD","s-szadd":"szAdd","s-szsqft":"szSqft","s-qadd":"qAdd","s-qheat":"qHeat","s-qcool":"qCool","s-kwh":"kwh","s-kwhg":"kwhG","s-hspf":"hspf","s-seer":"seer","s-acseer":"acSeer","s-afueg":"afueG","s-afuep":"afueP","s-afueo":"afueO","s-oldcop":"oldCop","s-oldeer":"oldEer","s-ccf":"ccf","s-prop":"prop","s-oil":"oil"};
   if(m[t.id]){
     var v=parseFloat(t.value); if(isNaN(v)) v=0; if(t.id!=="s-pct"&&v<0) v=0; if(t.id==="s-pct"){ if(v<=-100) v=-99; if(v>300) v=300; }
@@ -1290,12 +1291,18 @@ function priceSheet(useModels){
    With it blank, they are saved in this browser only. */
 var SUPABASE_URL="https://hpgwwegjsxyxovdattoc.supabase.co";
 var SUPABASE_KEY="sb_publishable_D2PqYQoJjZ8koEM9NPvmeg_KB_Wa66H";   /* paste the project's anon public key here (see README) */
+var LOGIN_PASSWORD="243000";   // shown on the sign-in panel so nobody has to ask; change it here if the shared password changes
 var SAVED_KEY="nageo-est-saved", USER_KEY="nageo-est-user", TABLE="nageo_estimates";
 var sb=null, cloudUser=null, cache=[], cloudMsg="";
 try{ if(SUPABASE_KEY && window.supabase) sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY); }catch(e){ sb=null; }
 function localLoad(){try{var a=JSON.parse(localStorage.getItem(SAVED_KEY)||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
 function localStore(a){try{localStorage.setItem(SAVED_KEY,JSON.stringify(a));return true;}catch(e){return false;}}
-function whoAmI(){try{return localStorage.getItem(USER_KEY)||"";}catch(e){return "";}}
+function whoAmI(){
+  // Who is saving: taken from the signed-in email (first.last@... becomes "First Last") so nobody has to type a name and it is always right.
+  var em=(cloudUser&&cloudUser.email)||"";
+  if(em){ return em.split("@")[0].replace(/[._-]+/g," ").replace(/\b\w/g,function(c){return c.toUpperCase();}).trim(); }
+  try{return localStorage.getItem(USER_KEY)||"";}catch(e){return "";}
+}
 function useCloud(){return !!(sb&&cloudUser);}
 function loadSaved(){return useCloud()?cache:localLoad();}
 function toRow(e){return {id:e.id,saved_at:e.savedAt,saved_by:e.by||"",cust:e.cust||"",addr:e.addr||"",state:e.state,job:e.job,total:e.total,unit_count:e.count,snap:e.snap};}
@@ -1362,6 +1369,7 @@ function saveEstimate(asNew){
   }
   var t=totals(rows), snap=snapshot();
   var entry={id:(!asNew&&st.savedId)?st.savedId:"e"+Date.now(),savedAt:new Date().toISOString(),by:whoAmI(),total:t.total,state:st.state,job:st.job,count:rows.length,cust:snap.cust,addr:snap.addr,snap:snap};
+  if(!asNew&&st.savedId){ var prev=loadSaved().filter(function(x){return x.id===st.savedId;})[0]; if(prev&&prev.by) entry.by=prev.by; }   // a manager re-saving keeps the original salesperson's name
   function localSave(){
     var list=localLoad(), idx=-1; list.forEach(function(e,i){if(e.id===entry.id) idx=i;});
     if(idx>=0) list[idx]=entry; else list.push(entry);
@@ -1430,7 +1438,8 @@ function renderSavedAuth(){
   if(!cloudUser){
     main.hidden=true;
     var oe=$("sa-email"), em0=oe?oe.value:"";
-    el.innerHTML='<p class="hint" style="margin-top:4px">Sign in to save and see the shared list of estimates.</p>'+
+    el.innerHTML='<div class="loginhint"><b>How to sign in</b><br>Email: your NAGeo work email<br>Password: <b>'+LOGIN_PASSWORD+'</b></div>'+
+      '<p class="hint" style="margin-top:4px">Signing in lets you save estimates and see everyone\'s.</p>'+
       '<div class="fields" style="margin-top:10px"><div><label class="lbl" for="sa-email">Email</label><input type="email" id="sa-email" autocomplete="username" value="'+esc(em0)+'"></div>'+
       '<div><label class="lbl" for="sa-pass">Password</label><input type="password" id="sa-pass" autocomplete="current-password"></div></div>'+
       '<div style="margin-top:10px"><button type="button" class="btn" id="btn-signin">Sign in</button></div>'+
@@ -1439,29 +1448,36 @@ function renderSavedAuth(){
   }
   main.hidden=false;
   var n=localLoad().length;
-  el.innerHTML='<p class="hint" style="margin-top:4px">Shared list: everyone who signs in sees these. <button type="button" class="linkbtn" id="btn-signout">Sign out</button></p>'+
-    '<div style="margin-top:8px"><label class="lbl" for="saved-by">Your name (shown on the estimates you save)</label><input type="text" id="saved-by" autocomplete="off" value="'+esc(whoAmI())+'"></div>'+
+  el.innerHTML='<p class="hint" style="margin-top:4px">Signed in as <b>'+esc(cloudUser.email||"")+'</b>. Everyone who signs in sees everyone\'s estimates, and each one shows who saved it. <button type="button" class="linkbtn" id="btn-signout">Sign out</button></p>'+
     (n?'<div style="margin-top:10px"><button type="button" class="mini" id="btn-move">Move the '+n+' estimate'+(n===1?'':'s')+' saved on this device to the shared list</button></div>':'')+
     (cloudMsg?'<p class="hint">'+esc(cloudMsg)+'</p>':'');
 }
 function renderSaved(){
   $("toggle-saved").textContent="Saved estimates ("+(sb&&!cloudUser?"sign in":loadSaved().length)+")";
   var ai=document.activeElement?document.activeElement.id:"";
-  if(!(cloudUser?ai==="saved-by":(ai==="sa-email"||ai==="sa-pass"))) renderSavedAuth();
+  if(!(ai==="sa-email"||ai==="sa-pass")) renderSavedAuth();
   renderSavedList();
 }
 function renderSavedList(){
-  var q=($("saved-q").value||"").toLowerCase().trim();
-  var list=loadSaved().slice().sort(function(a,b){return a.savedAt<b.savedAt?1:-1;}).filter(function(e){
-    return !q||((e.cust||"")+" "+(e.addr||"")).toLowerCase().indexOf(q)>=0;
+  var q=($("saved-q").value||"").toLowerCase().trim(), all=loadSaved(), sel=$("saved-who"), who=sel?sel.value:"";
+  if(sel){   // the "Whose estimates" menu: one line per person with how many they have saved
+    var counts={}; all.forEach(function(e){var k=e.by||"(no name)"; counts[k]=(counts[k]||0)+1;});
+    var names=Object.keys(counts).sort(), sig=names.map(function(k){return k+"|"+counts[k];}).join(";")+"#"+all.length;
+    if(sel.getAttribute("data-sig")!==sig){
+      sel.innerHTML='<option value="">Everyone ('+all.length+')</option>'+names.map(function(k){return '<option value="'+esc(k)+'">'+esc(k)+' ('+counts[k]+')</option>';}).join("");
+      sel.setAttribute("data-sig",sig); sel.value=names.indexOf(who)>=0?who:""; who=sel.value;
+    }
+  }
+  var list=all.slice().sort(function(a,b){return a.savedAt<b.savedAt?1:-1;}).filter(function(e){
+    return (!who||((e.by||"(no name)")===who))&&(!q||((e.cust||"")+" "+(e.addr||"")+" "+(e.by||"")).toLowerCase().indexOf(q)>=0);
   });
   if(!list.length){ $("saved-list").innerHTML='<div class="empty">'+(q?"Nothing matches that search.":"No saved estimates yet. Build one and tap Save estimate.")+'</div>'; return; }
   $("saved-list").innerHTML=list.map(function(e){
     var title=e.cust||e.addr||"Untitled estimate";
     var d=new Date(e.savedAt).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
-    var sub=[e.state==="MD"?"Maryland":"Virginia",JOBNAME[e.job]||"",e.count+(e.count===1?" unit":" units"),d,e.by?("by "+e.by):""].filter(Boolean).join(" · ");
+    var sub=[e.state==="MD"?"Maryland":"Virginia",JOBNAME[e.job]||"",e.count+(e.count===1?" unit":" units"),d].filter(Boolean).join(" · ");
     if(e.cust&&e.addr) sub=e.addr+" · "+sub;
-    return '<div class="srow"><div style="min-width:0"><div class="sn">'+esc(title)+'</div><div class="ss">'+esc(sub)+'</div></div>'+
+    return '<div class="srow"><div style="min-width:0"><div class="sn">'+esc(title)+'</div><div class="ss">'+esc(sub)+'</div><div class="ss"><b>Saved by: '+esc(e.by||"(no name)")+'</b></div></div>'+
       '<div class="sb"><span class="sp num">'+money(e.total)+'</span><button type="button" class="mini" data-open="'+esc(e.id)+'">Open</button>'+
       '<button type="button" class="mini danger" data-del="'+esc(e.id)+'">'+(st.delArmed===e.id?"Tap again to delete":"Delete")+'</button></div></div>';
   }).join("");

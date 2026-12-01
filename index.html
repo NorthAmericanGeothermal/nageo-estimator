@@ -1907,7 +1907,8 @@ function hcpEstSend(){
     if(!d){ msg.textContent="Could not reach the estimate function"+(transportErr?" ("+transportErr+")":"")+". Check that it is deployed."; return; }
     if(d.error){ msg.innerHTML='<b>Not created.</b> '+esc(d.error)+(d.tries?'<br><small>'+esc(JSON.stringify(d.tries))+'</small>':''); return; }
     if(d.dry_run){ msg.innerHTML='Test run worked. Nothing was created. Address found: '+esc(d.address||"")+'.'+(d.unmatched&&d.unmatched.length?' Part numbers not found in the pricebook (they go in as plain lines): '+esc(d.unmatched.join(", "))+'.':' Every part number matched the pricebook.')+' '+(window.console?"":"" )+'<br><small>Details are in the browser console (F12).</small>'; if(window.console)console.log("HCP test run",d); return; }
-    msg.innerHTML='Done. The estimate'+(d.estimate_number?' #'+esc(d.estimate_number):'')+' is on '+esc(st.hcp.name)+'\'s profile in Housecall Pro ('+(d.mode==="linked"?'linked to your pricebook items':'added as plain lines with the part numbers and prices, because Housecall Pro would not link them')+').'+(d.unmatched&&d.unmatched.length?' Not in the pricebook, so added as plain lines: '+esc(d.unmatched.join(", "))+'.':'');
+    msg.innerHTML='Done. The estimate'+(d.estimate_number?' #'+esc(d.estimate_number):'')+' is on '+esc(st.hcp.name)+'\'s profile in Housecall Pro ('+(d.mode==="linked"?'linked to your pricebook items':'added as plain lines with the part numbers and prices, because Housecall Pro would not link them')+').'+(d.unmatched&&d.unmatched.length?' Not in the pricebook, so added as plain lines: '+esc(d.unmatched.join(", "))+'.':'')+(d.mode!=="linked"&&d.tries?'<br><small>Why linking failed: '+esc(JSON.stringify(d.tries[0]))+'</small>':'');
+    if(window.console)console.log("HCP estimate result",d);
   };
   sb.functions.invoke("hcp-estimate",{body:p}).then(function(r){
     if(r.error){

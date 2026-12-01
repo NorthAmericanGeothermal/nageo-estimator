@@ -472,8 +472,10 @@
           <button type="button" class="btn" id="btn-sheet" disabled>Print one-page sheet</button>
           <button type="button" class="btn" id="btn-customer" disabled>Print customer summary</button>
           <button type="button" class="btn" id="btn-eval" disabled>Send to Evaluation</button>
+          <button type="button" class="btn" id="btn-hcpest" disabled>Create estimate in HCP</button>
         </div>
         <div id="eval-box" class="hcpbox" hidden></div>
+        <div id="hcpest-box" class="hcpbox" hidden></div>
         <div class="actions">
           <button type="button" class="btn ghost" id="btn-prices">Print price sheet</button>
           <button type="button" class="btn ghost" id="btn-prices-m">Price sheet with model numbers</button>
@@ -975,7 +977,7 @@ function renderEstimate(){
   renderLease(rows.length?t.total:0);
   renderGrec(rows,t);
   renderSizing(rows);
-  $("btn-eval").disabled=!rows.length; $("btn-save").disabled=!rows.length; $("btn-customer").disabled=!rows.length; $("btn-design").disabled=!rows.length;
+  $("btn-eval").disabled=!rows.length; $("btn-hcpest").disabled=!rows.length; $("btn-save").disabled=!rows.length; $("btn-customer").disabled=!rows.length; $("btn-design").disabled=!rows.length;
   $("btn-save").textContent=st.savedId?"Update saved estimate":"Save estimate";
   $("btn-save-new").hidden=!st.savedId;
 }
@@ -1096,6 +1098,9 @@ document.addEventListener("click",function(e){
   if(t.id==="btn-eval"){evalOpen();return;}
   if(t.id==="btn-eval-send"){evalSend();return;}
   if(t.id==="btn-eval-close"){$("eval-box").hidden=true;return;}
+  if(t.id==="btn-hcpest"){hcpEstOpen();return;}
+  if(t.id==="btn-hcpest-send"){hcpEstSend();return;}
+  if(t.id==="btn-hcpest-close"){$("hcpest-box").hidden=true;return;}
   if(t.id==="btn-signin"){signIn();return;}
   if(t.id==="btn-signout"){signOut();return;}
   if(t.id==="btn-move"){moveLocal();return;}
@@ -1862,6 +1867,55 @@ function evalFmt(item,f){   // format one value to suit the template box (curren
   if(item.t==="$"){ var n=Math.round(item.v); return f.type==="currency"||f.type==="number"?String(n):(n<0?"-":"")+money0(Math.abs(n)); }
   if(item.t==="num"){ var m=Math.round(item.v*100)/100; return String(m); }
   return item.v;
+}
+
+/* ---------- Create an estimate in Housecall Pro (through the hcp-estimate Supabase function; the HCP key is never in this page) ---------- */
+function hcpEstPayload(){
+  var rows=priced(), items=[], by={};
+  rows.forEach(function(r){
+    var price=Math.round((r.total-r.md)*100)/100, k=r.code+"|"+price;
+    if(by[k]){by[k].qty++;return;}
+    by[k]={part:r.code,name:optName(r.o),price:price,qty:1}; items.push(by[k]);
+  });
+  var md=rows.reduce(function(s,r){return s+r.md;},0)+mdItem();
+  if(md) items.push({part:"MDI",name:"Maryland Install",price:md,qty:1});
+  addonRows().forEach(function(a){
+    if(a.code==="OTHER") items.push({name:a.name,price:a.price,qty:1,note:""});
+    else items.push({part:a.code,name:a.name,price:a.price,qty:1});
+  });
+  var dn=""; try{ var L=szLoop(); if(L){ dn="Loop field: "+szLoopText(L).main; } }catch(e){}
+  return {customer_id:st.hcp&&st.hcp.id,state:st.state,job:st.job,street:($("f-addr").value||"").trim(),items:items,drilling_note:dn,option_name:(JOBNAME[st.job]||"Geothermal")+" geothermal system"};
+}
+function hcpEstOpen(){
+  var box=$("hcpest-box"); box.hidden=false;
+  if(!sb){ box.innerHTML='<div class="hn">This needs the cloud connection, which is not available right now.</div>'; return; }
+  if(!st.hcp){ box.innerHTML='<div class="hh">Create estimate in Housecall Pro</div><div class="hn">Pick the customer from the Housecall Pro search at the top first, so the estimate goes on their profile. <button type="button" class="linkbtn" id="btn-hcpest-close">Close</button></div>'; return; }
+  var p=hcpEstPayload();
+  var list=p.items.map(function(i){return '<li>'+(i.qty>1?i.qty+" x ":"")+esc(i.part?i.part+" - ":"")+esc(i.name)+': '+money(i.price)+'</li>';}).join("");
+  box.innerHTML='<div class="hh">Create estimate in Housecall Pro</div>'+
+    '<div class="hn">For <b>'+esc(st.hcp.name)+'</b>. It will have, in this order: the '+esc(st.state+" "+JOBNAME[st.job])+' contract, the payment schedule, drilling, then:<ul style="margin:6px 0 0 18px;padding:0">'+list+'</ul></div>'+
+    '<div class="hn"><label class="lbl" for="hcpest-pay">Payment schedule</label><select id="hcpest-pay"><option value="">'+esc(JOBNAME[st.job])+' payment schedule</option><option value="lease">Lease payment schedule</option></select></div>'+
+    '<div class="hn"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="hcpest-test"> Test run only (shows what would be sent, creates nothing)</label></div>'+
+    '<div class="hn"><button type="button" class="btn" id="btn-hcpest-send">Create the estimate</button> <button type="button" class="linkbtn" id="btn-hcpest-close">Cancel</button><div id="hcpest-msg" class="ls" style="margin-top:8px"></div></div>';
+}
+function hcpEstSend(){
+  var msg=$("hcpest-msg"), p=hcpEstPayload();
+  p.lease=$("hcpest-pay").value==="lease"; p.dry_run=$("hcpest-test").checked;
+  $("btn-hcpest-send").disabled=true; msg.textContent=p.dry_run?"Checking…":"Creating…";
+  var done=function(d,transportErr){
+    $("btn-hcpest-send").disabled=false;
+    if(!d){ msg.textContent="Could not reach the estimate function"+(transportErr?" ("+transportErr+")":"")+". Check that it is deployed."; return; }
+    if(d.error){ msg.innerHTML='<b>Not created.</b> '+esc(d.error)+(d.tries?'<br><small>'+esc(JSON.stringify(d.tries))+'</small>':''); return; }
+    if(d.dry_run){ msg.innerHTML='Test run worked. Nothing was created. Address found: '+esc(d.address||"")+'.'+(d.unmatched&&d.unmatched.length?' Part numbers not found in the pricebook (they go in as plain lines): '+esc(d.unmatched.join(", "))+'.':' Every part number matched the pricebook.')+' '+(window.console?"":"" )+'<br><small>Details are in the browser console (F12).</small>'; if(window.console)console.log("HCP test run",d); return; }
+    msg.innerHTML='Done. The estimate'+(d.estimate_number?' #'+esc(d.estimate_number):'')+' is on '+esc(st.hcp.name)+'\'s profile in Housecall Pro ('+(d.mode==="linked"?'linked to your pricebook items':'added as plain lines with the part numbers and prices, because Housecall Pro would not link them')+').'+(d.unmatched&&d.unmatched.length?' Not in the pricebook, so added as plain lines: '+esc(d.unmatched.join(", "))+'.':'');
+  };
+  sb.functions.invoke("hcp-estimate",{body:p}).then(function(r){
+    if(r.error){
+      var c=r.error.context; if(c&&c.json){ c.json().then(function(j){done(j);}).catch(function(){done(null,r.error.message);}); return; }
+      done(null,r.error.message); return;
+    }
+    done(r.data);
+  }).catch(function(e){done(null,String(e));});
 }
 function evalOpen(){
   var box=$("eval-box"); box.hidden=false;

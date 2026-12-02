@@ -823,6 +823,16 @@ function szLoop(){
   if(!pick.ideal) note="Fewest equal bores that stay under the "+SZ_BORE_MAX+" ft limit. Each is under the usual "+SZ_BORE_MIN+" ft because one fewer bore would pass "+SZ_BORE_MAX+" ft.";
   return {tons:tons,need:need,n:pick.n,d:pick.d,total:pick.total,opts:opts,note:note,ideal:pick.ideal,planned:planned};
 }
+var SZ_FIELD_TONS=14;
+// Header pipe size by job tonnage (NAGeo's LoopLink rule of thumb): 1.25" up to 5 tons, 1.5" for 6 to 9 tons, 2" for 10 tons and up. Between 5 and 6 tons uses 1.5".
+function szPipe(tons){ return tons<=5?'1.25"':(tons<10?'1.5"':'2"'); }
+function szDrillText(L){ return "Well Number - "+L.n+"\nWell Depth - "+L.d+" ft\nHDPE - "+szPipe(L.tons); }
+function szDrillBox(L){
+  return '<div class="szd" style="margin-top:8px"><b>For the Drilling line in Housecall Pro</b> (the Create estimate button fills this in for you; copy it if you type the estimate by hand)</div>'+
+    '<textarea readonly rows="3" id="drill-txt" style="width:100%;margin-top:4px;font:16px/1.4 inherit;border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);color:var(--ink)">'+esc(szDrillText(L))+'</textarea>'+
+    '<button type="button" class="mini" data-copydrill="1" style="margin-top:6px">Copy</button>';
+}
+function szBigNote(L){ return (L&&L.tons>SZ_FIELD_TONS)?"Heads up: this is more than "+SZ_FIELD_TONS+" tons. On past jobs the driller has broken jobs this size into separate loop fields of about "+SZ_FIELD_TONS+" tons each.":""; }
 function szLoopText(L){
   var N=function(x){return Math.round(x).toLocaleString("en-US");};
   var s=L.n+(L.n===1?" bore":" bores")+" of "+L.d+" ft each ("+N(L.total)+" ft in all)";
@@ -832,7 +842,7 @@ function szLoopText(L){
 function szLoopHtml(){
   var L=szLoop(); if(!L) return "";
   var N=function(x){return Math.round(x).toLocaleString("en-US");}, tx=szLoopText(L);
-  return '<div class="szr"><b>Loop field: '+esc(tx.main)+'</b><div class="szd">'+(Math.round(L.tons*10)/10)+' tons of '+(L.planned?'planned equipment (no units picked yet)':'units')+' x '+SZ_FT_TON+' ft per ton = '+N(L.need)+' ft needed. Every bore is drilled to the same depth, with '+SZ_SPACING+' ft between bores.'+(L.note?' '+esc(L.note):'')+(tx.alt?' '+esc(tx.alt):'')+'</div></div>';
+  return '<div class="szr"><b>Loop field: '+esc(tx.main)+'</b>'+(szBigNote(L)?'<div class="szd" style="color:#8a5a00;font-weight:700">'+esc(szBigNote(L))+'</div>':'')+'<div class="szd">Header pipe: HDPE '+esc(szPipe(L.tons))+' for '+(Math.round(L.tons*10)/10)+' tons.</div><div class="szd">'+(Math.round(L.tons*10)/10)+' tons of '+(L.planned?'planned equipment (no units picked yet)':'units')+' x '+SZ_FT_TON+' ft per ton = '+N(L.need)+' ft needed. Every bore is drilled to the same depth, with '+SZ_SPACING+' ft between bores.'+(L.note?' '+esc(L.note):'')+(tx.alt?' '+esc(tx.alt):'')+'</div>'+szDrillBox(L)+'</div>';
 }
 function llHead(rows){
   var c=$("f-cust").value.trim(), ad=$("f-addr").value.trim(), names=rows.map(function(r){return optName(r.o);}).join("; ");
@@ -1130,6 +1140,7 @@ document.addEventListener("click",function(e){
   if(t.id==="btn-hcpest"){hcpEstOpen();return;}
   if(t.id==="btn-hcpest-send"){hcpEstSend();return;}
   if(t.id==="btn-hcpest-close"){$("hcpest-box").hidden=true;return;}
+  if(t.hasAttribute&&t.hasAttribute("data-copydrill")){var dt=$("drill-txt"); if(dt){dt.focus();dt.select(); try{navigator.clipboard.writeText(dt.value).catch(function(){try{document.execCommand("copy");}catch(z){}});}catch(x){try{document.execCommand("copy");}catch(y){}} t.textContent="Copied";setTimeout(function(){t.textContent="Copy";},1500);} return;}
   if(t.id==="btn-signin"){signIn();return;}
   if(t.id==="btn-gate-signin"){gateSignIn();return;}
   if(t.id==="btn-signout"){signOut();return;}
@@ -1939,7 +1950,8 @@ function hcpEstPayload(){
     else items.push({part:a.code,name:a.name,price:a.price,qty:1});
   });
   var dn=""; try{ var L=szLoop(); if(L){ dn="Loop field: "+szLoopText(L).main; } }catch(e){}
-  return {customer_id:st.hcp&&st.hcp.id,state:st.state,job:st.job,street:($("f-addr").value||"").trim(),items:items,drilling_note:dn,option_name:(JOBNAME[st.job]||"Geothermal")+" geothermal system"};
+  var dl=null; try{ var L2=szLoop(); if(L2) dl={wells:L2.n,depth:L2.d,hdpe:szPipe(L2.tons)}; }catch(e){}
+  return {customer_id:st.hcp&&st.hcp.id,state:st.state,job:st.job,street:($("f-addr").value||"").trim(),items:items,drilling:dl,drilling_note:dl?"":dn,option_name:(JOBNAME[st.job]||"Geothermal")+" geothermal system"};
 }
 function hcpEstOpen(){
   var box=$("hcpest-box"); box.hidden=false;
@@ -2036,8 +2048,8 @@ function makeDesignSheet(){
   var L=szLoop(), lt=L?szLoopText(L):null;
   var loop=L?'<table class="kv"><tbody><tr><td>'+(L.planned?'Planned equipment (no units picked yet)':'Installed equipment')+'</td><td class="r">'+(Math.round(L.tons*10)/10)+' tons</td></tr>'+
     '<tr><td>Bore length needed ('+SZ_FT_TON+' ft per ton)</td><td class="r">'+N(L.need)+' ft</td></tr>'+
-    '<tr><td>Loop field</td><td class="r"><b>'+esc(lt.main)+'</b></td></tr></tbody></table>'+(szS().show.loop!==false?loopSvg(L):"")+
-    '<p class="s">All bores are drilled to the same depth, spaced '+SZ_SPACING+' ft apart, never deeper than '+SZ_BORE_MAX+' ft. '+esc(L.note+" "+lt.alt)+' The final loop is confirmed in a full loop design that uses the site\'s ground conditions.</p>':'';
+    '<tr><td>Loop field</td><td class="r"><b>'+esc(lt.main)+'</b></td></tr><tr><td>Header pipe</td><td class="r">HDPE '+esc(szPipe(L.tons))+'</td></tr></tbody></table>'+(szS().show.loop!==false?loopSvg(L):"")+
+    (szBigNote(L)?'<p class="s"><b>'+esc(szBigNote(L))+'</b></p>':'')+'<p class="s">All bores are drilled to the same depth, spaced '+SZ_SPACING+' ft apart, never deeper than '+SZ_BORE_MAX+' ft. '+esc(L.note+" "+lt.alt)+' The final loop is confirmed in a full loop design that uses the site\'s ground conditions.</p>':'';
   var rc=list.length?dsRunCost(list):null, run="", co2="";
   if(rc){
     var tot=function(r){return r.h+r.c;}, base=tot(rc.rows[0]);

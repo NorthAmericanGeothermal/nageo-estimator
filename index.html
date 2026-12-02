@@ -202,10 +202,18 @@
   .mini.danger{border-color:var(--warm);color:var(--warm)}
   [hidden]{display:none!important}
   .opened{background:var(--primary-soft);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  body.gated>*:not(#gate){display:none!important}
+  #gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg)}
+  #gate .gbox{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-top:5px solid var(--primary);border-radius:18px;padding:30px 26px 28px;box-shadow:0 12px 36px rgba(0,0,0,.12)}
+  #gate .geye{font-size:12.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+  #gate .fields{display:grid;gap:14px;margin-top:22px!important}#gate .btn{width:100%;margin-top:6px}
+  #gate input{width:100%;min-height:52px;font-size:17px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+  #gate h1{font-size:32px;line-height:1.1;margin:6px 0 0;color:var(--ink);letter-spacing:-.01em}#gate .co{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head><body>
+<div id="gate" hidden><div class="gbox"><div class="geye">North American Geothermal</div><h1>Selling Tool</h1><div id="gate-body"><p class="hint">Checking your sign-in...</p></div></div></div>
 <div class="wrap">
   <header class="top">
     <div class="brand">
@@ -1123,6 +1131,7 @@ document.addEventListener("click",function(e){
   if(t.id==="btn-hcpest-send"){hcpEstSend();return;}
   if(t.id==="btn-hcpest-close"){$("hcpest-box").hidden=true;return;}
   if(t.id==="btn-signin"){signIn();return;}
+  if(t.id==="btn-gate-signin"){gateSignIn();return;}
   if(t.id==="btn-signout"){signOut();return;}
   if(t.id==="btn-move"){moveLocal();return;}
   if(t.id==="btn-save"){saveEstimate(false);return;}
@@ -1317,7 +1326,6 @@ function priceSheet(useModels){
    With it blank, they are saved in this browser only. */
 var SUPABASE_URL="https://hpgwwegjsxyxovdattoc.supabase.co";
 var SUPABASE_KEY="sb_publishable_D2PqYQoJjZ8koEM9NPvmeg_KB_Wa66H";   /* paste the project's anon public key here (see README) */
-var LOGIN_PASSWORD="243000";   // shown on the sign-in panel so nobody has to ask; change it here if the shared password changes
 var SAVED_KEY="nageo-est-saved", USER_KEY="nageo-est-user", TABLE="nageo_estimates";
 var sb=null, cloudUser=null, cache=[], cloudMsg="";
 try{ if(SUPABASE_KEY && window.supabase) sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY); }catch(e){ sb=null; }
@@ -1341,11 +1349,37 @@ function refreshCloud(){
     renderAll();
   });
 }
+// Whole-tool sign-in. The browser keeps the session, so once signed in nobody has to sign in again until they tap Sign out.
+var gateMsg="", gateChecked=false;
+function gateRender(){
+  var g=$("gate"); if(!g) return;
+  if(!sb){ g.hidden=true; document.body.classList.remove("gated"); return; }
+  var locked=!cloudUser; g.hidden=!locked; document.body.classList.toggle("gated",locked);
+  if(!locked) return;
+  var b=$("gate-body");
+  if(!gateChecked){ b.innerHTML='<p class="hint">Checking your sign-in...</p>'; return; }
+  var oe=$("gt-email"), em0=oe?oe.value:"";
+  b.innerHTML='<div class="fields" style="margin-top:10px"><div><label class="lbl" for="gt-email">Email</label><input type="email" id="gt-email" autocomplete="username" value="'+esc(em0)+'"></div>'+
+    '<div><label class="lbl" for="gt-pass">Password</label><input type="password" id="gt-pass" autocomplete="current-password"></div></div>'+
+    '<div style="margin-top:12px"><button type="button" class="btn" id="btn-gate-signin">Sign in</button></div>'+(gateMsg?'<p class="hint">'+esc(gateMsg)+'</p>':'');
+}
+function gateSignIn(){
+  var em=$("gt-email").value.trim(), pw=$("gt-pass").value;
+  if(!em||!pw){gateMsg="Enter the email and password.";gateRender();return;}
+  gateMsg="Signing in...";gateRender();
+  sb.auth.signInWithPassword({email:em,password:pw}).then(function(r){
+    if(r.error){gateMsg="That did not work. Check the email and password.";gateRender();return;}
+    gateMsg="";cloudUser=r.data.user;gateRender();refreshCloud();
+  });
+}
 if(sb){
+  gateRender();
   sb.auth.getSession().then(function(r){
     cloudUser=(r.data&&r.data.session)?r.data.session.user:null;
+    gateChecked=true; gateRender();
     if(cloudUser) refreshCloud(); else renderAll();
   });
+  sb.auth.onAuthStateChange(function(ev){ if(ev==="SIGNED_OUT"&&cloudUser){cloudUser=null;cache=[];gateRender();renderAll();} });
 }
 
 /* ---------- Housecall Pro customer lookup (through the hcp-lookup Supabase function; the HCP key is never in this page) ---------- */
@@ -1457,14 +1491,14 @@ function signIn(){
     cloudUser=r.data.user;cloudMsg="";refreshCloud();
   });
 }
-function signOut(){ sb.auth.signOut().then(function(){cloudUser=null;cache=[];cloudMsg="";renderAll();}); }
+function signOut(){ sb.auth.signOut().then(function(){cloudUser=null;cache=[];cloudMsg="";gateRender();renderAll();}); }
 function renderSavedAuth(){
   var el=$("saved-auth"), main=$("saved-main");
   if(!sb){ el.innerHTML='<p class="hint" style="margin-top:4px">Saved on this device only. Clearing the browser\'s data erases them.</p>'; main.hidden=false; return; }
   if(!cloudUser){
     main.hidden=true;
     var oe=$("sa-email"), em0=oe?oe.value:"";
-    el.innerHTML='<div class="loginhint"><b>How to sign in</b><br>Email: your NAGeo work email<br>Password: <b>'+LOGIN_PASSWORD+'</b></div>'+
+    el.innerHTML=''+
       '<p class="hint" style="margin-top:4px">Signing in lets you save estimates and see everyone\'s.</p>'+
       '<div class="fields" style="margin-top:10px"><div><label class="lbl" for="sa-email">Email</label><input type="email" id="sa-email" autocomplete="username" value="'+esc(em0)+'"></div>'+
       '<div><label class="lbl" for="sa-pass">Password</label><input type="password" id="sa-pass" autocomplete="current-password"></div></div>'+
@@ -1509,7 +1543,7 @@ function renderSavedList(){
   }).join("");
 }
 
-document.addEventListener("keydown",function(e){ if(e.key==="Enter"&&e.target&&e.target.id==="sa-pass") signIn(); });
+document.addEventListener("keydown",function(e){ if(e.key==="Enter"&&e.target&&e.target.id==="sa-pass") signIn(); if(e.key==="Enter"&&e.target&&e.target.id==="gt-pass") gateSignIn(); });
 
 /* ---------- GREC calculator ----------
    Virginia Class 1 method (PJM-GATS Business Rules, Attachment A, Rev. 6, Appendix 5), used for Virginia AND Maryland jobs.

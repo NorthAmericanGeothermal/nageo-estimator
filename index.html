@@ -646,9 +646,9 @@ function quant(a,q){var s=a.slice().sort(function(x,y){return x-y;}),p=(s.length
 var CUR_UNITS = {"W5AV024":[19400,25000,4.1,19.2],"W5AV030":[24600,32300,4.0,20.3],"W5AV036":[29600,38500,4.5,20.8],"W5AV042":[33700,41700,4.4,19.2],"W5AV048":[40100,50500,4.4,18.9],"W5AV060":[47600,66000,4.1,19.3],"W5AV072":[57900,73400,4.0,18.3],"W5SZ024":[18800,23800,3.9,18.4],"W5SZ030":[23000,28400,3.9,17.7],"W5SZ036":[28400,37000,4.2,19.8],"W5SZ042":[29400,39500,3.9,18.2],"W5SZ048":[37900,47100,4.2,18.2],"W5SZ060":[46700,59900,3.9,18.2],"W5SZ066":[53900,63700,3.7,16.9],"W5SS024":[18800,23800,3.9,18.4],"W5SS036":[28400,37000,4.2,19.8],"W5SS048":[37900,47100,4.2,18.2],"W5SS060":[46700,59900,3.9,18.2],"W5SS066":[53900,63700,3.7,16.9],"W7AV024":[24800,24100,4.1,23.6],"W7AV036":[32900,35800,3.8,18.1],"W7AV048":[42000,45000,3.6,18.9],"W7AV060":[51700,56000,3.5,17.1],"W7SZ030":[31700,32400,3.4,18.1],"W7SZ042":[41400,41600,3.8,19.3],"W7SZ048":[53500,48000,3.2,14.0],"W5AV018":[14700,18700,4.2,19.8]};
 // Rules used by the check (all from NAGeo's past LoopLink designs):
 //  - tons needed: quick mode = (square feet + extra %) / square feet per ton; Manual J mode = the larger of heating and cooling load / 12,000.
-//  - a unit is "too small" if its rated heating or cooling capacity is under 90% of that load, and "larger than needed" if cooling is over 130% of the cooling load.
+//  - cooling under 80% of the cooling load is red (80-90% amber); a heating shortfall is OK (auxiliary heat covers it) unless under 60%; "larger than needed" if cooling is over 150% of the cooling load.
 //  - loop field: NAGeo rule of 160 feet of bore per installed ton (a 5 ton unit gets 800 ft in total), every bore the same depth, no bore deeper than 430 feet (most jobs land between 300 and 430).
-var SZ_FIT_LO=0.9, SZ_COOL_HI=1.3, SZ_FT_TON=160, SZ_BORE_MIN=300, SZ_BORE_MAX=430, SZ_SPACING=15;
+var SZ_FIT_LO=0.9, SZ_COOL_HI=1.5, SZ_HEAT_MIN=0.6, SZ_FT_TON=160, SZ_BORE_MIN=300, SZ_BORE_MAX=430, SZ_SPACING=15;
 function szS(){
   if(!st.size) st.size={mode:"sqft",areas:[],nextArea:1};
   if(!st.size.cmp) st.size.cmp={res:true,ashp:true,gas:true,prop:true,oil:true};
@@ -817,13 +817,20 @@ function szResult(a,mode,autoAll){
     r.rh=rh; r.rc=rc;
     var pct=function(x){return x==null?"n/a":Math.round(x*100)+"%";};
     var txt="Heating "+Math.round(heat).toLocaleString("en-US")+" vs "+Math.round(c.heat).toLocaleString("en-US")+" BTU/h ("+pct(rh)+"). Cooling "+Math.round(cool).toLocaleString("en-US")+" vs "+Math.round(c.cool).toLocaleString("en-US")+" BTU/h ("+pct(rc)+").";
-    if((rh!=null&&rh<SZ_FIT_LO)||(rc!=null&&rc<SZ_FIT_LO)){r.cls="bad";r.msg="Too small. "+txt;}
-    else if(rc!=null&&rc>SZ_COOL_HI){r.cls="warn";r.msg="Larger than needed. "+txt;}
-    else {r.cls="ok";r.msg="Fits. "+txt;}
+    // Cooling is what the heat pump has to cover on its own (Manual S sizes to cooling; a bigger unit also dehumidifies worse).
+    // A heating shortfall is normally made up by auxiliary heat on the few coldest days, so it is a note, not an alarm.
+    var gap=(c.heat&&rh!=null&&rh<1)?Math.round((c.heat-heat)/100)*100:0;
+    var auxTxt=gap>0?" The heat pump covers "+pct(rh)+" of the heating load at design temperature; auxiliary heat makes up the last "+gap.toLocaleString("en-US")+" BTU/h on the coldest days.":"";
+    if(rc!=null&&rc<SZ_FIT_LO&&rc>=0.8){r.cls="warn";r.msg="Cooling is a little under. "+txt+" Cooling is the load auxiliary heat cannot make up, so check it against the Manual J before quoting."+auxTxt;}
+    else if(rc!=null&&rc<0.8){r.cls="bad";r.msg="Cooling is short. "+txt+" The cooling load is the one auxiliary heat cannot make up, so consider a larger unit.";}
+    else if(rh!=null&&rh<SZ_HEAT_MIN){r.cls="warn";r.msg="Check the heating. "+txt+" The heat pump covers well under the heating load, so auxiliary heat would run a lot. Fine as a deliberate choice, otherwise consider a larger unit.";}
+    else if(rc!=null&&rc>SZ_COOL_HI){r.cls="warn";r.msg="Larger than needed for cooling. "+txt+" Fine when the unit is sized for heating, but it may short-cycle in summer.";}
+    else {r.cls="ok";r.msg="Fits. "+txt+auxTxt;}
   } else {
     var ratio=tons/c.need; r.ratio=ratio;
     var t=tonsStr(Math.round(tons*10)/10)+" tons assigned, "+(Math.round(c.need*100)/100)+" needed ("+Math.round(ratio*100)+"%).";
-    if(ratio<SZ_FIT_LO){r.cls="bad";r.msg="Too small: "+t;} else if(ratio>1.25){r.cls="warn";r.msg="Larger than needed: "+t;} else {r.cls="ok";r.msg="Fits: "+t;}
+    // Square footage is only a rough estimate, so this check never turns red.
+    if(ratio<0.8){r.cls="warn";r.msg="Smaller than the square-foot estimate: "+t+" Confirm with a Manual J or the Home assessment.";} else if(ratio>1.5){r.cls="warn";r.msg="Larger than the square-foot estimate: "+t+" Confirm with a Manual J or the Home assessment.";} else {r.cls="ok";r.msg="Fits: "+t;}
   }
   if(planned&&r.msg) r.msg="Planning size ("+caps.length+" x "+caps[0].model+"). "+r.msg;
   return r;
@@ -938,7 +945,7 @@ function szSheetHtml(){
     var basis=z.mode==="ql"?("House questions, "+Math.round(a.sqft||0).toLocaleString("en-US")+" sq ft: heat "+Math.round(szCalc(a,"ql").heat).toLocaleString("en-US")+" / cool "+Math.round(szCalc(a,"ql").cool).toLocaleString("en-US")+" BTU/h (estimate)"):z.mode==="mj"?"Manual J: heat "+Math.round(a.heat||0).toLocaleString("en-US")+" / cool "+Math.round(a.cool||0).toLocaleString("en-US")+" BTU/h":(Math.round(a.sqft||0).toLocaleString("en-US")+" sq ft + "+S.szAdd+"%");
     var units=r.caps.map(function(u){return (u.model||"")+" ("+tonsStr(u.tons)+" ton)";}).join(", ");
     var cap=r.caps.some(function(u){return u.known;})?Math.round(r.heatCap).toLocaleString("en-US")+" / "+Math.round(r.coolCap).toLocaleString("en-US"):"";
-    return '<tr><td><b>'+esc(a.name)+'</b></td><td>'+esc(basis)+'</td><td class="r">'+(Math.round(r.need*100)/100)+' tons</td><td>'+esc(units||"none")+'</td><td class="r">'+esc(cap)+'</td><td>'+(r.cls==="ok"?"Fits":(r.cls==="bad"?"Too small":(r.cls==="warn"?"Check":"")))+'</td></tr>';
+    return '<tr><td><b>'+esc(a.name)+'</b></td><td>'+esc(basis)+'</td><td class="r">'+(Math.round(r.need*100)/100)+' tons</td><td>'+esc(units||"none")+'</td><td class="r">'+esc(cap)+'</td><td>'+(r.cls==="ok"?"Fits":(r.cls==="bad"?"Cooling short":(r.cls==="warn"?"Check":"")))+'</td></tr>';
   }).join("");
   var L=szLoop();
   return '<div class="lease"><h3>Loads and equipment check ('+(z.mode==="ql"?"estimated from house questions, not a Manual J":z.mode==="mj"?"Manual J numbers":"square footage, +"+S.szAdd+"% for things missed, "+S.szSqft+" sq ft per ton")+')</h3><table class="opt"><thead><tr><th>Area</th><th>Basis</th><th class="r">Needs</th><th>Units</th><th class="r">Rated heat / cool BTU/h</th><th>Result</th></tr></thead><tbody>'+rows+'</tbody></table>'+
@@ -2129,7 +2136,7 @@ function makeDesignSheet(){
       return '<tr><td>'+esc(d.a.name)+'</td><td>'+esc(names)+'</td><td class="r">'+N(d.heatCap)+'</td><td class="r">'+N(d.coolCap)+'</td><td class="r">'+(Math.round(d.cop*100)/100)+'</td><td class="r">'+(Math.round(d.eer*10)/10)+'</td>'+
         (mj?'<td class="r">'+p(d.r.rh)+'</td><td class="r">'+p(d.r.rc)+'</td>':'<td class="r">'+p(d.r.ratio)+'</td>')+'</tr>'+
         '<tr><td colspan="'+(mj?8:7)+'" class="res '+d.r.cls+'">'+esc(d.r.msg)+'</td></tr>';
-    }).join("")+'</tbody></table><p class="s">Capacities are the manufacturer ratings at full load with a closed loop (AHRI). COP is heating efficiency and EER is cooling efficiency. A unit is flagged too small below '+Math.round(SZ_FIT_LO*100)+'% of the load.</p>';
+    }).join("")+'</tbody></table><p class="s">Capacities are the manufacturer ratings at full load with a closed loop (AHRI). COP is heating efficiency and EER is cooling efficiency. Cooling is flagged red below 80% of the cooling load and amber from 80 to '+Math.round(SZ_FIT_LO*100)+'%. A heating shortfall is normally covered by auxiliary heat and is only flagged below '+Math.round(SZ_HEAT_MIN*100)+'% of the heating load.</p>';
   var L=szLoop(), lt=L?szLoopText(L):null;
   var loop=L?'<table class="kv"><tbody><tr><td>'+(L.planned?'Planned equipment (no units picked yet)':'Installed equipment')+'</td><td class="r">'+(Math.round(L.tons*10)/10)+' tons</td></tr>'+
     '<tr><td>Bore length needed ('+SZ_FT_TON+' ft per ton)</td><td class="r">'+N(L.need)+' ft</td></tr>'+

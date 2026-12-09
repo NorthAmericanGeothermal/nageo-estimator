@@ -816,11 +816,11 @@ function szResult(a,mode,autoAll){
     var rh=c.heat?heat/c.heat:null, rc=c.cool?cool/c.cool:null;
     r.rh=rh; r.rc=rc;
     var pct=function(x){return x==null?"n/a":Math.round(x*100)+"%";};
-    var txt="Heating "+Math.round(heat).toLocaleString("en-US")+" vs "+Math.round(c.heat).toLocaleString("en-US")+" BTU/h ("+pct(rh)+"). Cooling "+Math.round(cool).toLocaleString("en-US")+" vs "+Math.round(c.cool).toLocaleString("en-US")+" BTU/h ("+pct(rc)+").";
+    var txt="Unit maximum (AHRI rating) is "+Math.round(heat).toLocaleString("en-US")+" BTU/h heating, "+pct(rh)+" of the "+Math.round(c.heat).toLocaleString("en-US")+" load, and "+Math.round(cool).toLocaleString("en-US")+" BTU/h cooling, "+pct(rc)+" of the "+Math.round(c.cool).toLocaleString("en-US")+" load.";
     // Cooling is what the heat pump has to cover on its own (Manual S sizes to cooling; a bigger unit also dehumidifies worse).
     // A heating shortfall is normally made up by auxiliary heat on the few coldest days, so it is a note, not an alarm.
     var gap=(c.heat&&rh!=null&&rh<1)?Math.round((c.heat-heat)/100)*100:0;
-    var auxTxt=gap>0?" The heat pump covers "+pct(rh)+" of the heating load at design temperature; auxiliary heat makes up the last "+gap.toLocaleString("en-US")+" BTU/h on the coldest days.":"";
+    var auxTxt=gap>0?" Auxiliary heat makes up the last "+gap.toLocaleString("en-US")+" BTU/h on the coldest days.":"";
     if(rc!=null&&rc<SZ_FIT_LO&&rc>=0.8){r.cls="warn";r.msg="Cooling is a little under. "+txt+" Cooling is the load auxiliary heat cannot make up, so check it against the Manual J before quoting."+auxTxt;}
     else if(rc!=null&&rc<0.8){r.cls="bad";r.msg="Cooling is short. "+txt+" The cooling load is the one auxiliary heat cannot make up, so consider a larger unit.";}
     else if(rh!=null&&rh<SZ_HEAT_MIN){r.cls="warn";r.msg="Check the heating. "+txt+" The heat pump covers well under the heating load, so auxiliary heat would run a lot. Fine as a deliberate choice, otherwise consider a larger unit.";}
@@ -1838,9 +1838,11 @@ function hbars(rows,fmt,title,tickFmt){
   var W=500,lw=152,rw=92,bh=18,rh=30,hh=26,top=6,bot=26,plotW=W-lw-rw,i,max=0,y=top,H;
   rows.forEach(function(r){if(r.header) return; r.sum=0; r.segs.forEach(function(g){r.sum+=g.v;}); if(r.sum>max) max=r.sum;});
   var nm=niceMax(max,4), sc=nm.max?plotW/nm.max:0;
+  // Shrink the bars if the value and note after the longest bar would run past the right edge (the label was getting cut off).
+  rows.forEach(function(r){ if(r.header||!(r.sum>0)) return; var need=fmt(r.sum).length*7.4+(r.note?r.note.length*5.6+8:0)+12, room=W-lw-need; if(room>0&&room/r.sum<sc) sc=room/r.sum; });
   var ys=[]; rows.forEach(function(r){ys.push(y); y+=r.header?hh:rh;}); H=y+bot;
   var o='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(title)+'" style="max-width:600px;display:block;font:12px Arial,Helvetica,sans-serif">';
-  for(i=0;i<=Math.round(nm.max/nm.step);i++){var gx=lw+i*nm.step*sc; o+='<line x1="'+gx.toFixed(1)+'" y1="'+top+'" x2="'+gx.toFixed(1)+'" y2="'+(H-bot+2)+'" stroke="currentColor" stroke-opacity="'+(i?".12":".35")+'"/><text x="'+gx.toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle" fill="currentColor" fill-opacity=".65" font-size="10.5">'+esc(tickFmt(i*nm.step))+'</text>';}
+  for(i=0;i<=Math.round(nm.max/nm.step);i++){var gx=lw+i*nm.step*sc; o+='<line x1="'+gx.toFixed(1)+'" y1="'+top+'" x2="'+gx.toFixed(1)+'" y2="'+(H-bot+2)+'" stroke="'+(i?"#e3e3e3":"#9a9a9a")+'"/><text x="'+gx.toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle" fill="currentColor" fill-opacity=".65" font-size="10.5">'+esc(tickFmt(i*nm.step))+'</text>';}
   rows.forEach(function(r,k){
     var yy=ys[k];
     if(r.header){o+='<text x="2" y="'+(yy+16)+'" fill="currentColor" font-weight="700" font-size="12.5">'+esc(r.header)+'</text>'; return;}
@@ -2129,14 +2131,14 @@ function makeDesignSheet(){
       (list.length>1?'<tr class="tot"><td>Total</td><td class="r">'+N(tH)+'</td><td class="r">'+N(tC)+'</td></tr>':'')+'</tbody></table>'
     :'<table><thead><tr><th>Area</th><th class="r">Square feet</th><th class="r">Tons needed</th></tr></thead><tbody>'+
       list.map(function(d){return '<tr><td>'+esc(d.a.name)+'</td><td class="r">'+N(d.a.sqft)+'</td><td class="r">'+(Math.round(d.c.need*100)/100)+'</td></tr>';}).join("")+'</tbody></table>';
-  var eq='<table><thead><tr><th>Area</th><th>Heat pump</th><th class="r">Heating (BTU/h)</th><th class="r">Cooling (BTU/h)</th><th class="r">COP</th><th class="r">EER</th>'+(mj?'<th class="r">Heating vs load</th><th class="r">Cooling vs load</th>':'<th class="r">Tons vs need</th>')+'</tr></thead><tbody>'+
+  var eq='<table><thead><tr><th>Area</th><th>Heat pump</th><th class="r">'+(mj?"Heating load":"Heating max")+' (BTU/h)</th><th class="r">'+(mj?"Cooling load":"Cooling max")+' (BTU/h)</th><th class="r">COP</th><th class="r">EER</th>'+(mj?'<th class="r">Heating vs load</th><th class="r">Cooling vs load</th>':'<th class="r">Tons vs need</th>')+'</tr></thead><tbody>'+
     list.map(function(d){
       var names=d.r.caps.map(function(u){return (u.model||"Unit")+" ("+tonsStr(u.tons)+" ton)";}).join(", ");
       var p=function(x){return x?Math.round(x*100)+"%":"";};
-      return '<tr><td>'+esc(d.a.name)+'</td><td>'+esc(names)+'</td><td class="r">'+N(d.heatCap)+'</td><td class="r">'+N(d.coolCap)+'</td><td class="r">'+(Math.round(d.cop*100)/100)+'</td><td class="r">'+(Math.round(d.eer*10)/10)+'</td>'+
+      return '<tr><td>'+esc(d.a.name)+'</td><td>'+esc(names)+'</td><td class="r">'+(mj?N(d.c.heat):N(d.heatCap))+'</td><td class="r">'+(mj?N(d.c.cool):N(d.coolCap))+'</td><td class="r">'+(Math.round(d.cop*100)/100)+'</td><td class="r">'+(Math.round(d.eer*10)/10)+'</td>'+
         (mj?'<td class="r">'+p(d.r.rh)+'</td><td class="r">'+p(d.r.rc)+'</td>':'<td class="r">'+p(d.r.ratio)+'</td>')+'</tr>'+
         '<tr><td colspan="'+(mj?8:7)+'" class="res '+d.r.cls+'">'+esc(d.r.msg)+'</td></tr>';
-    }).join("")+'</tbody></table><p class="s">Capacities are the manufacturer ratings at full load with a closed loop (AHRI). COP is heating efficiency and EER is cooling efficiency. Cooling is flagged red below 80% of the cooling load and amber from 80 to '+Math.round(SZ_FIT_LO*100)+'%. A heating shortfall is normally covered by auxiliary heat and is only flagged below '+Math.round(SZ_HEAT_MIN*100)+'% of the heating load.</p>';
+    }).join("")+'</tbody></table><p class="s">The loads are the numbers entered for each area. The unit maximums in the notes are the manufacturer ratings at full load with a closed loop (AHRI). COP is the AHRI heating efficiency and EER is the AHRI cooling efficiency. Cooling is flagged red below 80% of the cooling load and amber from 80 to '+Math.round(SZ_FIT_LO*100)+'%. A heating shortfall is normally covered by auxiliary heat and is only flagged below '+Math.round(SZ_HEAT_MIN*100)+'% of the heating load.</p>';
   var L=szLoop(), lt=L?szLoopText(L):null;
   var loop=L?'<table class="kv"><tbody><tr><td>'+(L.planned?'Planned equipment (no units picked yet)':'Installed equipment')+'</td><td class="r">'+(Math.round(L.tons*10)/10)+' tons</td></tr>'+
     '<tr><td>Bore length needed ('+SZ_FT_TON+' ft per ton)</td><td class="r">'+N(L.need)+' ft</td></tr>'+

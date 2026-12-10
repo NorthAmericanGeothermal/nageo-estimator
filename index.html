@@ -986,7 +986,8 @@ function leaseFor(cost,up){
     var du=Math.abs((d.cost>0?d.up/d.cost:0)-pct);
     return {d:d,dist:dc+du*1.6};
   }).sort(function(a,b){return a.dist-b.dist;}).slice(0,12);
-  function band(f){var r=sc.map(function(x){return f(x.d)/x.d.cost;});return {typ:median(r)*cost,low:quant(r,.2)*cost,high:quant(r,.9)*cost};}
+  // The headline leans high on purpose (70th percentile): better to quote a little over than a little under.
+  function band(f){var r=sc.map(function(x){return f(x.d)/x.d.cost;});return {typ:quant(r,.7)*cost,low:quant(r,.2)*cost,high:quant(r,.9)*cost};}
   var mo=band(function(d){return d.mo;}), b6=band(function(d){return d.b6;}), b12=band(function(d){return d.b12;});
   return {n:sc.length,mo:mo,b6:b6,b12:b12};
 }
@@ -1113,7 +1114,7 @@ function renderLease(cost){
       '<tr><td>Upfront on the lease</td><td class="num">'+money0(up)+'</td></tr>'+
       '<tr><td>Due at signing (NAGeo deposit + upfront)</td><td class="num">'+money0(dep)+'</td></tr>'+
     '</tbody></table></div>'+
-    '<div class="note">Estimates only. Upstream sets the final payment after underwriting, so two similar jobs can differ.</div>';
+    '<div class="note">Estimates only. Upstream sets the final payment after underwriting, so two similar jobs can differ. The estimate is set a little on the high side on purpose, so the real quote is more likely to come in lower.</div>';
 }
 function renderAll(){
   ensureMd();renderRate();renderChoices();renderPicker();renderCustom();renderEstimate();renderSaved(); applyTab();
@@ -2123,7 +2124,8 @@ function evalOpen(){
     if(ev&&ev.rc){ ev.rc.rows.slice(1).forEach(function(r){ curOpts+='<option value="'+r.key+'"'+(ev.cur&&ev.cur.key===r.key?' selected':'')+'>'+esc(r.name)+'</option>'; }); }
     var miss=ev?evalMissing(ev):[];
     var warn=miss.length?'<div class="hn" style="background:#FFF4D6;color:#5C4300;border-left:5px solid #E0A100"><b>Heads up. Check these first. Anything not filled in leaves its boxes on the evaluation empty:</b><ul style="margin:6px 0 0 18px;padding:0">'+miss.map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul><div style="margin-top:6px">Fill them in here first, then press Send to Evaluation again, or create it anyway and fill them in by hand on the evaluation.</div></div>':'';
-    box.innerHTML='<div class="hh">Send to Evaluation</div>'+warn+'<div class="hn"><label class="lbl" for="eval-tpl">Which template?</label><select id="eval-tpl">'+EVAL_TPL.map(function(t){return '<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>';}).join("")+'</select></div>'+
+    var estWarn='<div class="hn" style="background:#FDE8E4;color:#6B1A0E;border-left:5px solid #C0392B"><b>The lease numbers are estimates, not Upstream\'s.</b> The monthly payment, buyouts and totals sent to the evaluation come from past quotes. Get the real quote from Upstream and replace these numbers before the customer sees the evaluation.</div>';
+    box.innerHTML='<div class="hh">Send to Evaluation</div>'+estWarn+warn+'<div class="hn"><label class="lbl" for="eval-tpl">Which template?</label><select id="eval-tpl">'+EVAL_TPL.map(function(t){return '<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>';}).join("")+'</select></div>'+
       (curOpts?'<div class="hn"><label class="lbl" for="eval-cur">Customer\'s current system (for the savings boxes)</label><select id="eval-cur">'+curOpts+'</select></div>':'<div class="hn ls">Yearly cost and savings boxes stay empty until the System Design tab has loads and a unit for each area.</div>')+
       '<div class="hn"><button type="button" class="btn" id="btn-eval-send">'+(miss.length?'Create it anyway':'Create the evaluation')+'</button> <button type="button" class="linkbtn" id="btn-eval-close">Cancel</button><div id="eval-msg" class="ls" style="margin-top:8px"></div></div>';
   });
@@ -2169,7 +2171,7 @@ function evalSend(){
 }
 function evalDone(verb){
   var P=EVAL_PEND, msg=$("eval-msg"); if(!P||!msg) return;
-  msg.innerHTML='Done. '+P.filled+' box'+(P.filled===1?'':'es')+' filled in'+(P.empty.length?'; left empty (nothing to put there yet): '+esc(P.empty.join(", ")):'')+'. It has been '+verb+'. Open NAGeo Hub, go to Evaluations and find it there to review and finish it.';
+  msg.innerHTML='Done. '+P.filled+' box'+(P.filled===1?'':'es')+' filled in'+(P.empty.length?'; left empty (nothing to put there yet): '+esc(P.empty.join(", ")):'')+'. It has been '+verb+'. Open NAGeo Hub, go to Evaluations and find it there to review and finish it. <b>Remember: the lease payment, buyouts and totals on it are estimates. Replace them with Upstream\'s real quote before the customer sees it.</b>';
 }
 function evalInsert(){
   var P=EVAL_PEND, msg=$("eval-msg"); if(!P) return;

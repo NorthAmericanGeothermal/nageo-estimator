@@ -66,8 +66,10 @@
 
   .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:20px;align-items:start}
   @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
-  .col-right{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
-  @media (max-width:900px){.col-right{position:static}}
+  @media (max-width:900px){.col-left,.col-right{display:contents}
+    .col-left>section:nth-child(1){order:1}.col-left>section:nth-child(2){order:2}.col-left>section:nth-child(3){order:3}
+    .col-right>.tabs{order:4}.col-right>#size-card,.col-right>.est{order:5}.col-right>#act-card{order:6}
+    .col-left>#lease-card{order:7}.col-right>#grec-card{order:8}}
 
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow)}
   .card + .card{margin-top:16px}
@@ -188,6 +190,17 @@
   .szd{font-size:13px;color:var(--faint);margin-top:4px}
 
   .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  #act-card .actbar{display:grid;gap:8px}
+  #act-card .btn.wide{width:100%}
+  #act-card .agroup{margin-top:14px}
+  #act-card .ah{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin-bottom:6px}
+  #act-card .abtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #act-card .btn.sm{min-height:48px;padding:8px 10px;font-size:16px;line-height:1.2}
+  #act-card .pricemenu{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  #act-card .pricemenu summary{cursor:pointer;font-weight:700;font-size:15px;padding:4px 0}
+  #act-card .pricemenu .abtns{margin-top:10px}
+  #act-card .startover{margin-top:12px;text-align:right}
+  @media (max-width:420px){#act-card .abtns{grid-template-columns:1fr}}
   .btn{appearance:none;cursor:pointer;min-height:56px;padding:12px 20px;border-radius:12px;border:2px solid var(--primary);background:var(--primary);color:var(--primary-ink);font-weight:700;font-size:18px}
   .btn:disabled{opacity:.45;cursor:default}
   .btn.ghost{background:transparent;color:var(--ink)}
@@ -465,6 +478,11 @@
         <div id="lockmsg" class="lockmsg" hidden></div>
         <div id="picker"></div>
       </section>
+
+      <section class="card lease" id="lease-card" data-tab="est">
+        <h2>Lease estimate</h2>
+        <div id="lease-body"></div>
+      </section>
     </div>
 
     <div class="col-right">
@@ -485,11 +503,6 @@
         </div>
       </section>
 
-      <section class="card lease" id="lease-card" data-tab="est">
-        <h2>Lease estimate</h2>
-        <div id="lease-body"></div>
-      </section>
-
       <section class="card" id="size-card" data-tab="ll">
         <h2>System Design</h2>
         <div id="ll-head"></div>
@@ -498,30 +511,39 @@
         <div class="actions"><button type="button" class="btn" id="btn-design" disabled>Print design summary</button></div>
       </section>
 
+      <section class="card" id="act-card">
+        <div class="actbar">
+          <button type="button" class="btn wide" id="btn-save" disabled>Save estimate</button>
+          <button type="button" class="btn ghost wide" id="btn-save-new" hidden>Save as a new copy</button>
+        </div>
+        <div class="agroup">
+          <div class="abtns">
+            <button type="button" class="btn sm" id="btn-sheet" disabled>Print one-page sheet</button>
+            <button type="button" class="btn sm" id="btn-customer" disabled>Print customer summary</button>
+            <button type="button" class="btn sm" id="btn-eval" disabled>Send to Evaluation</button>
+            <button type="button" class="btn sm" id="btn-hcpest" disabled>Create estimate in HCP</button>
+          </div></div>
+        <div id="eval-box" class="hcpbox" hidden></div>
+        <div id="hcpest-box" class="hcpbox" hidden></div>
+        <details class="pricemenu">
+          <summary>Price sheets and price list</summary>
+          <div class="abtns">
+            <button type="button" class="btn sm ghost" id="btn-prices">Print price sheet</button>
+            <button type="button" class="btn sm ghost" id="btn-prices-m">Price sheet with model numbers</button>
+            <button type="button" class="btn sm ghost" id="btn-prices-csv">Download price list (CSV)</button>
+          </div>
+          <div class="fh">The CSV has every code with its price at the current settings, for updating prices in Housecall Pro.</div>
+        </details>
+        <div class="msg" id="msg" role="status" aria-live="polite"></div>
+        <div class="note">Printouts open in a new tab and the print window appears. The one-page sheet is for the salesman and lists HCP codes. The customer summary has no HCP codes.</div>
+        <div class="startover"><button type="button" class="linkbtn" id="btn-reset">Start over</button></div>
+      </section>
+
       <section class="card" id="grec-card" data-tab="est" hidden>
         <h2 id="grec-title">GREC estimate</h2>
         <div id="grec-body"></div>
       </section>
 
-      <section class="card">
-        <div class="actions">
-          <button type="button" class="btn" id="btn-save" disabled>Save estimate</button>
-          <button type="button" class="btn ghost" id="btn-save-new" hidden>Save as a new copy</button>
-          <button type="button" class="btn" id="btn-sheet" disabled>Print one-page sheet</button>
-          <button type="button" class="btn" id="btn-customer" disabled>Print customer summary</button>
-          <button type="button" class="btn" id="btn-eval" disabled>Send to Evaluation</button>
-          <button type="button" class="btn" id="btn-hcpest" disabled>Create estimate in HCP</button>
-        </div>
-        <div id="eval-box" class="hcpbox" hidden></div>
-        <div id="hcpest-box" class="hcpbox" hidden></div>
-        <div class="actions">
-          <button type="button" class="btn ghost" id="btn-prices">Print price sheet</button>
-          <button type="button" class="btn ghost" id="btn-prices-m">Price sheet with model numbers</button>
-          <button type="button" class="btn ghost" id="btn-reset">Start over</button>
-        </div>
-        <div class="msg" id="msg" role="status" aria-live="polite"></div>
-        <div class="note">Printouts open in a new tab and the print window appears. The one-page sheet is for the salesman and lists HCP codes. The customer summary has no HCP codes.</div>
-      </section>
     </div>
   </div>
 </div>
@@ -1188,6 +1210,7 @@ document.addEventListener("click",function(e){
   if(t.hasAttribute("data-open")){openEstimate(t.getAttribute("data-open"));return;}
   if(t.hasAttribute("data-del")){deleteEstimate(t.getAttribute("data-del"),t);return;}
   if(t.hasAttribute("data-today")){Object.assign(S,devicePrices());st.opened=null;renderAll();return;}
+  if(t.id==="btn-prices-csv"){downloadPriceCsv();return;}
   if(t.id==="btn-prices"||t.id==="btn-prices-m"){
     openDoc(priceSheet(t.id==="btn-prices-m"),"NAGeo-price-sheet.html","The price sheet opened in a new tab and the print window should appear.");return;
   }
@@ -1333,6 +1356,30 @@ function pName(p){
   var n=p.ser+" Series "+tonsStr(p.tons)+" Ton "+KINDNAME[p.kind];
   if(p.job==="RF") n+=p.dbl?" · Double pump":(p.first==="A"?" · First unit":" · Second unit+");
   return n;
+}
+function csvCell(v){v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+function priceCsv(){
+  // Same columns as the Housecall Pro materials price book template. Markup is off so HCP keeps the price as given.
+  var cat={RF:"Retrofit",RP:"Replacement",NC:"New construction",VT:"Versatec"};
+  var hdr=["category"]; for(var i=1;i<=10;i++) hdr.push("subcategory_"+i);
+  hdr=hdr.concat(["name","description","part_number","price","cost","taxable","unit_of_measure","material_markup_enabled"]);
+  var rows=[hdr], blank=["","","","","","","","","",""];
+  function row(c,name,desc,code,price){return [c].concat(blank,[name,desc,code,price,"","","Each","FALSE"]);}
+  PRICES.forEach(function(p){
+    if(p.job==="ADD") return;
+    var d=(p.model?"Model "+p.model+" · ":"")+(p.tons?tonsStr(p.tons)+" ton":"");
+    rows.push(row(cat[p.job]||"",pName(p),d,p.code,unitPrice(p).toFixed(2)));
+  });
+  ADDONS.forEach(function(a){rows.push(row("Extras",ADDON_INFO[a.code].name,ADDON_INFO[a.code].note,a.code,Number(a.price).toFixed(2)));});
+  rows.push(row("Extras","Maryland install","","MDI",Number(S.md).toFixed(2)));
+  return rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n")+"\r\n";
+}
+function downloadPriceCsv(){
+  var d=new Date(), stamp=(d.getMonth()+1)+"-"+d.getDate()+"-"+String(d.getFullYear()).slice(2);
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeff"+priceCsv()],{type:"text/csv;charset=utf-8"}));
+  a.download="NAGeo-price-list-"+stamp+".csv"; document.body.appendChild(a); a.click(); a.remove();
+  $("msg").textContent="Saved the price list as a CSV, with prices at "+money(S.drill)+" per ton"+(S.pct?" and "+(S.pct>0?"+":"")+S.pct+"% on units":"")+".";
 }
 function fmt3(n){return "$"+n.toFixed(3);}
 function fmt2(n){return "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
@@ -1983,8 +2030,16 @@ var EVAL_KEYS={preparedfor:"name",customername:"name",name:"name",projectid:"pro
   currentannualcost:"currentCost",newannualcost:"geoCost",annualenergysavings:"savings","20yearprojectedsavings":"savings20",
   monthlyleasepayment:"monthly",fullsystemvalue:"total",paymentsover6years:"paid60",estimatedbuyoutyear6:"buyout60",totalleaseinvestment:"total60",totalsavings:"leaseSavings",
   paymentsover12years:"paid132",estimatedbuyoutyear12:"buyout132",totalleaseinvestment12:"total132",
-  grecscore:"grecs",grecvalue:"grecPrice",annualgrecvalue:"grecValue"};
-function evalRole(f){ return f.role||EVAL_KEYS[String(f.key||"").toLowerCase()]||""; }
+  grecscore:"grecs",grecvalue:"grecPrice",annualgrecvalue:"grecValue",
+  // names used on the page 6 template
+  monthlyleaseamount:"monthly",paymentsmadeover6years:"paid60",estimatedbuyout:"buyout60",totalinvestment:"total60",totalinvestmentusinglease:"total60",
+  totalsavingsvspayingcash:"leaseSavings",annualgrecamount:"grecValue",paymentsmadeover12years:"paid132",totalinvestment12:"total132"};
+// Order: the "Use for" tag, then the key, then the label (letters and numbers only), then each of those again without a trailing copy number ("fullSystemValue2" is the same box as "fullSystemValue").
+function evalRole(f){
+  if(f.role) return f.role;
+  var n=function(x){return String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"");}, k=n(f.key), l=n(f.label), kc=k.replace(/\d$/,""), lc=l.replace(/\d$/,"");
+  return EVAL_KEYS[k]||EVAL_KEYS[l]||EVAL_KEYS[kc]||EVAL_KEYS[lc]||"";
+}
 // Everything the Evaluations site can fill from this estimate. Each template box is tagged with one of these in the Template Editor ("Use for").
 function evalValues(curKey){
   var rows=priced(); if(!rows.length) return null;

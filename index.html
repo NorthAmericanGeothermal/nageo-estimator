@@ -68,8 +68,7 @@
   @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:900px){.col-left,.col-right{display:contents}
     .col-left>section:nth-child(1){order:1}.col-left>section:nth-child(2){order:2}.col-left>section:nth-child(3){order:3}
-    .col-right>.tabs{order:4}.col-right>#size-card,.col-right>.est{order:5}.col-right>#act-card{order:6}
-    .col-left>#lease-card{order:7}.col-right>#grec-card{order:8}}
+    .col-right>.tabs{order:4}.col-right>#size-card,.col-right>.est{order:5}.col-left>#lease-card{order:6}.col-right>#grec-card{order:7}.layout>#act-card{order:8}}
 
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow)}
   .card + .card{margin-top:16px}
@@ -190,11 +189,13 @@
   .szd{font-size:13px;color:var(--faint);margin-top:4px}
 
   .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
-  #act-card .actbar{display:grid;gap:8px}
+  .layout>#act-card{grid-column:1/-1}
+  #act-card .actbar{display:grid;gap:8px;max-width:420px}
   #act-card .btn.wide{width:100%}
   #act-card .agroup{margin-top:14px}
   #act-card .ah{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin-bottom:6px}
-  #act-card .abtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #act-card .abtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  @media (max-width:900px){#act-card .abtns{grid-template-columns:1fr 1fr}}
   #act-card .btn.sm{min-height:48px;padding:8px 10px;font-size:16px;line-height:1.2}
   #act-card .pricemenu{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
   #act-card .pricemenu summary{cursor:pointer;font-weight:700;font-size:15px;padding:4px 0}
@@ -511,7 +512,14 @@
         <div class="actions"><button type="button" class="btn" id="btn-design" disabled>Print design summary</button></div>
       </section>
 
-      <section class="card" id="act-card">
+      <section class="card" id="grec-card" data-tab="est" hidden>
+        <h2 id="grec-title">GREC estimate</h2>
+        <div id="grec-body"></div>
+      </section>
+
+    </div>
+    <section class="card" id="act-card">
+        <div class="step-h"><span class="step-n">4</span><h2>Save, print or send</h2></div>
         <div class="actbar">
           <button type="button" class="btn wide" id="btn-save" disabled>Save estimate</button>
           <button type="button" class="btn ghost wide" id="btn-save-new" hidden>Save as a new copy</button>
@@ -526,25 +534,16 @@
         <div id="eval-box" class="hcpbox" hidden></div>
         <div id="hcpest-box" class="hcpbox" hidden></div>
         <details class="pricemenu">
-          <summary>Price sheets and price list</summary>
+          <summary>Price sheets</summary>
           <div class="abtns">
             <button type="button" class="btn sm ghost" id="btn-prices">Print price sheet</button>
             <button type="button" class="btn sm ghost" id="btn-prices-m">Price sheet with model numbers</button>
-            <button type="button" class="btn sm ghost" id="btn-prices-csv">Download price list (CSV)</button>
           </div>
-          <div class="fh">The CSV has every code with its price at the current settings, for updating prices in Housecall Pro.</div>
         </details>
         <div class="msg" id="msg" role="status" aria-live="polite"></div>
         <div class="note">Printouts open in a new tab and the print window appears. The one-page sheet is for the salesman and lists HCP codes. The customer summary has no HCP codes.</div>
         <div class="startover"><button type="button" class="linkbtn" id="btn-reset">Start over</button></div>
       </section>
-
-      <section class="card" id="grec-card" data-tab="est" hidden>
-        <h2 id="grec-title">GREC estimate</h2>
-        <div id="grec-body"></div>
-      </section>
-
-    </div>
   </div>
 </div>
 <div class="sr" id="live" aria-live="polite"></div>
@@ -1195,6 +1194,8 @@ document.addEventListener("click",function(e){
   if(t.hasAttribute&&t.hasAttribute("data-sqlook")){sqftLook(t.getAttribute("data-sqlook"),t);return;}
   if(t.id==="btn-eval"){evalOpen();return;}
   if(t.id==="btn-eval-send"){evalSend();return;}
+  if(t.id==="btn-eval-new"){evalInsert();return;}
+  if(t.hasAttribute("data-evalupd")){evalUpdate(t.getAttribute("data-evalupd"));return;}
   if(t.id==="btn-eval-close"){$("eval-box").hidden=true;return;}
   if(t.id==="btn-hcpest"){hcpEstOpen();return;}
   if(t.id==="btn-hcpest-send"){hcpEstSend();return;}
@@ -1210,7 +1211,6 @@ document.addEventListener("click",function(e){
   if(t.hasAttribute("data-open")){openEstimate(t.getAttribute("data-open"));return;}
   if(t.hasAttribute("data-del")){deleteEstimate(t.getAttribute("data-del"),t);return;}
   if(t.hasAttribute("data-today")){Object.assign(S,devicePrices());st.opened=null;renderAll();return;}
-  if(t.id==="btn-prices-csv"){downloadPriceCsv();return;}
   if(t.id==="btn-prices"||t.id==="btn-prices-m"){
     openDoc(priceSheet(t.id==="btn-prices-m"),"NAGeo-price-sheet.html","The price sheet opened in a new tab and the print window should appear.");return;
   }
@@ -1356,30 +1356,6 @@ function pName(p){
   var n=p.ser+" Series "+tonsStr(p.tons)+" Ton "+KINDNAME[p.kind];
   if(p.job==="RF") n+=p.dbl?" · Double pump":(p.first==="A"?" · First unit":" · Second unit+");
   return n;
-}
-function csvCell(v){v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
-function priceCsv(){
-  // Same columns as the Housecall Pro materials price book template. Markup is off so HCP keeps the price as given.
-  var cat={RF:"Retrofit",RP:"Replacement",NC:"New construction",VT:"Versatec"};
-  var hdr=["category"]; for(var i=1;i<=10;i++) hdr.push("subcategory_"+i);
-  hdr=hdr.concat(["name","description","part_number","price","cost","taxable","unit_of_measure","material_markup_enabled"]);
-  var rows=[hdr], blank=["","","","","","","","","",""];
-  function row(c,name,desc,code,price){return [c].concat(blank,[name,desc,code,price,"","","Each","FALSE"]);}
-  PRICES.forEach(function(p){
-    if(p.job==="ADD") return;
-    var d=(p.model?"Model "+p.model+" · ":"")+(p.tons?tonsStr(p.tons)+" ton":"");
-    rows.push(row(cat[p.job]||"",pName(p),d,p.code,unitPrice(p).toFixed(2)));
-  });
-  ADDONS.forEach(function(a){rows.push(row("Extras",ADDON_INFO[a.code].name,ADDON_INFO[a.code].note,a.code,Number(a.price).toFixed(2)));});
-  rows.push(row("Extras","Maryland install","","MDI",Number(S.md).toFixed(2)));
-  return rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n")+"\r\n";
-}
-function downloadPriceCsv(){
-  var d=new Date(), stamp=(d.getMonth()+1)+"-"+d.getDate()+"-"+String(d.getFullYear()).slice(2);
-  var a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob(["\ufeff"+priceCsv()],{type:"text/csv;charset=utf-8"}));
-  a.download="NAGeo-price-list-"+stamp+".csv"; document.body.appendChild(a); a.click(); a.remove();
-  $("msg").textContent="Saved the price list as a CSV, with prices at "+money(S.drill)+" per ton"+(S.pct?" and "+(S.pct>0?"+":"")+S.pct+"% on units":"")+".";
 }
 function fmt3(n){return "$"+n.toFixed(3);}
 function fmt2(n){return "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
@@ -2134,6 +2110,7 @@ function hcpEstSend(){
     done(r.data);
   }).catch(function(e){done(null,String(e));});
 }
+var EVAL_PEND=null;
 function evalOpen(){
   var box=$("eval-box"); box.hidden=false;
   if(!sb){ box.innerHTML='<div class="hn">The Evaluations link needs the cloud connection, which is not available right now.</div>'; return; }
@@ -2164,11 +2141,53 @@ function evalSend(){
     if(!item||item.v===""||item.v==null){ empty.push(f.label||f.key); return; }
     fields[f.key]=evalFmt(item,f); filled++;
   });
-  $("btn-eval-send").disabled=true; msg.textContent="Creating…";
-  sb.from("evaluations").insert({template_id:tpl.id,customer_name:name,customer_number:ev.v.projectId.v,fields:fields,created_by:"Selling Tool"}).select("id").single().then(function(r){
+  var payload={template_id:tpl.id,customer_name:name,customer_number:ev.v.projectId.v,fields:fields,created_by:"Selling Tool"};
+  EVAL_PEND={payload:payload,filled:filled,empty:empty,tpl:tpl};
+  $("btn-eval-send").disabled=true; msg.textContent="Checking for an evaluation that already exists for this customer…";
+  var like=String(name).trim().replace(/[%_\\]/g,"\\$&"), num=String(payload.customer_number||"").trim();
+  var cols="id,customer_name,customer_number,template_id,fields,created_at";
+  var q1=sb.from("evaluations").select(cols).ilike("customer_name",like).order("created_at",{ascending:false}).limit(10);
+  var q2=num?sb.from("evaluations").select(cols).eq("customer_number",num).order("created_at",{ascending:false}).limit(10):Promise.resolve({data:[]});
+  Promise.all([q1,q2]).then(function(rs){
     $("btn-eval-send").disabled=false;
+    if(rs[0].error||rs[1].error){ evalInsert(); return; }   // could not look: just create it, as before
+    var seen={}, found=[];
+    (rs[0].data||[]).concat(rs[1].data||[]).forEach(function(e){ if(!seen[e.id]){seen[e.id]=1; found.push(e);} });
+    if(!found.length){ evalInsert(); return; }
+    EVAL_PEND.found=found;
+    var tn=function(id){var t=EVAL_TPL.filter(function(x){return String(x.id)===String(id);})[0]; return t?t.name:"another template";};
+    var dt=function(x){try{return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(x)?x:x+"Z").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});}catch(e){return "";}};
+    msg.innerHTML='<div class="hn" style="background:#FFF4D6;color:#5C4300;border-left:5px solid #E0A100"><b>There '+(found.length===1?'is already an evaluation':'are already '+found.length+' evaluations')+' for this customer.</b> Update one so you do not end up with duplicates, or make a new one.</div>'+
+      found.map(function(e){
+        var same=String(e.template_id)===String(tpl.id);
+        return '<div class="hn"><b>'+esc(e.customer_name||"")+'</b>'+(e.customer_number?' · ID '+esc(e.customer_number):'')+'<div class="ls">'+esc(tn(e.template_id))+' · made '+esc(dt(e.created_at))+'</div>'+
+          '<button type="button" class="btn" data-evalupd="'+esc(e.id)+'" style="margin-top:6px">Update this one</button>'+
+          '<div class="ls" style="margin-top:4px">'+(same?'Fills in the boxes the Selling Tool has and leaves anything else already on it as it is.':'It uses a different template, so its boxes are replaced with this template\'s boxes.')+'</div></div>';
+      }).join("")+
+      '<div class="hn"><button type="button" class="btn ghost" id="btn-eval-new">Make a new one anyway</button> <button type="button" class="linkbtn" id="btn-eval-close">Cancel</button></div>';
+  }).catch(function(){ $("btn-eval-send").disabled=false; evalInsert(); });
+}
+function evalDone(verb){
+  var P=EVAL_PEND, msg=$("eval-msg"); if(!P||!msg) return;
+  msg.innerHTML='Done. '+P.filled+' box'+(P.filled===1?'':'es')+' filled in'+(P.empty.length?'; left empty (nothing to put there yet): '+esc(P.empty.join(", ")):'')+'. It has been '+verb+'. Open NAGeo Hub, go to Evaluations and find it there to review and finish it.';
+}
+function evalInsert(){
+  var P=EVAL_PEND, msg=$("eval-msg"); if(!P) return;
+  msg.textContent="Creating…";
+  sb.from("evaluations").insert(P.payload).select("id").single().then(function(r){
     if(r.error){ msg.textContent="Could not create it: "+r.error.message; return; }
-    msg.innerHTML='Done. '+filled+' box'+(filled===1?'':'es')+' filled in'+(empty.length?'; left empty (nothing to put there yet): '+esc(empty.join(", ")):'')+'. It has been sent to Evaluations. Open NAGeo Hub, go to Evaluations and find it there to review and finish it.';
+    evalDone("sent to Evaluations");
+  });
+}
+function evalUpdate(id){
+  var P=EVAL_PEND, msg=$("eval-msg"); if(!P||!P.found) return;
+  var old=P.found.filter(function(e){return String(e.id)===String(id);})[0]; if(!old) return;
+  var same=String(old.template_id)===String(P.tpl.id);
+  var fields=same?Object.assign({},old.fields||{},P.payload.fields):P.payload.fields;
+  msg.textContent="Updating…";
+  sb.from("evaluations").update({template_id:P.payload.template_id,customer_name:P.payload.customer_name,customer_number:P.payload.customer_number,fields:fields}).eq("id",id).select("id").single().then(function(r){
+    if(r.error){ msg.textContent="Could not update it: "+r.error.message; return; }
+    evalDone("updated in Evaluations");
   });
 }
 function makeDesignSheet(){

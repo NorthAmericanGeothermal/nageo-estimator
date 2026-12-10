@@ -2143,6 +2143,8 @@ function evalSend(){
     if(!item||item.v===""||item.v==null){ empty.push(f.label||f.key); return; }
     fields[f.key]=evalFmt(item,f); filled++;
   });
+  // These two markers tell the Evaluations site the lease numbers are estimates: it blocks export until someone confirms the real Upstream numbers are in.
+  fields._fromSellingTool=true; fields._upstreamConfirmed=false;
   var payload={template_id:tpl.id,customer_name:name,customer_number:ev.v.projectId.v,fields:fields,created_by:"Selling Tool"};
   EVAL_PEND={payload:payload,filled:filled,empty:empty,tpl:tpl};
   $("btn-eval-send").disabled=true; msg.textContent="Checking for an evaluation that already exists for this customer…";

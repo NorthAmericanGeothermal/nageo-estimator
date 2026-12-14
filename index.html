@@ -1203,7 +1203,7 @@ document.addEventListener("click",function(e){
   if(t.id==="btn-hcpest-close"){$("hcpest-box").hidden=true;return;}
   if(t.hasAttribute&&t.hasAttribute("data-copydrill")){var dt=$("drill-txt"); if(dt){dt.focus();dt.select(); try{navigator.clipboard.writeText(dt.value).catch(function(){try{document.execCommand("copy");}catch(z){}});}catch(x){try{document.execCommand("copy");}catch(y){}} t.textContent="Copied";setTimeout(function(){t.textContent="Copy";},1500);} return;}
   if(t.id==="btn-signin"){signIn();return;}
-  if(t.id==="btn-gate-signin"){gateSignIn();return;}
+  if(t.id==="btn-gate-hub"){goHub();return;}
   if(t.id==="btn-signout"){signOut();return;}
   if(t.id==="btn-move"){moveLocal();return;}
   if(t.id==="btn-save"){saveEstimate(false);return;}
@@ -1422,7 +1422,18 @@ function refreshCloud(){
   });
 }
 // Whole-tool sign-in. The browser keeps the session, so once signed in nobody has to sign in again until they tap Sign out.
-var gateMsg="", gateChecked=false;
+var gateMsg="", gateChecked=false, gateDenied=false;
+var HUB_URL="https://northamericangeothermal.github.io/nageo-hub/", APP_KEY="estimator";
+function goHub(){ location.replace(HUB_URL+"?next="+encodeURIComponent(location.href)); }
+// One login for every NAGeo site: sign in at the hub, then this checks the person is active and has this tool.
+function checkAccess(user){
+  return sb.from("staff_profiles").select("is_admin,active").eq("user_id",user.id).maybeSingle().then(function(r){
+    var p=r.data;
+    if(!p||!p.active) return false;
+    if(p.is_admin) return true;
+    return sb.from("staff_apps").select("app_key").eq("user_id",user.id).eq("app_key",APP_KEY).maybeSingle().then(function(a){ return !!(a.data); });
+  });
+}
 function gateRender(){
   var g=$("gate"); if(!g) return;
   if(!sb){ g.hidden=true; document.body.classList.remove("gated"); return; }
@@ -1430,10 +1441,7 @@ function gateRender(){
   if(!locked) return;
   var b=$("gate-body");
   if(!gateChecked){ b.innerHTML='<p class="hint">Checking your sign-in...</p>'; return; }
-  var oe=$("gt-email"), em0=oe?oe.value:"";
-  b.innerHTML='<div class="fields" style="margin-top:10px"><div><label class="lbl" for="gt-email">Email</label><input type="text" id="gt-email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+esc(em0)+'"></div>'+
-    '<div><label class="lbl" for="gt-pass">Password</label><input type="password" id="gt-pass" autocomplete="current-password"></div></div>'+
-    '<div style="margin-top:12px"><button type="button" class="btn" id="btn-gate-signin">Sign in</button></div>'+(gateMsg?'<p class="hint">'+esc(gateMsg)+'</p>':'');
+  b.innerHTML='<p class="hint">'+esc(gateMsg||"Taking you to the NAGeo hub to sign in...")+'</p>'+(gateDenied?'<div style="margin-top:12px"><button type="button" class="btn" id="btn-gate-hub">Back to the hub</button></div>':'');
 }
 function fixEmail(v){ v=String(v||"").trim().toLowerCase(); return (v&&v.indexOf("@")<0)?v+"@northamericangeo.com":v; }   // typing just "michael" works
 function gateSignIn(){
@@ -1448,11 +1456,15 @@ function gateSignIn(){
 if(sb){
   gateRender();
   sb.auth.getSession().then(function(r){
-    cloudUser=(r.data&&r.data.session)?r.data.session.user:null;
-    gateChecked=true; gateRender();
-    if(cloudUser) refreshCloud(); else renderAll();
+    var u=(r.data&&r.data.session)?r.data.session.user:null;
+    gateChecked=true;
+    if(!u){ gateRender(); goHub(); return; }
+    checkAccess(u).then(function(ok){
+      if(!ok){ gateDenied=true; gateMsg="This account does not have access to the Selling Tool. Ask Michael."; gateRender(); return; }
+      cloudUser=u; gateRender(); refreshCloud();
+    });
   });
-  sb.auth.onAuthStateChange(function(ev){ if(ev==="SIGNED_OUT"&&cloudUser){cloudUser=null;cache=[];gateRender();renderAll();} });
+  sb.auth.onAuthStateChange(function(ev){ if(ev==="SIGNED_OUT"&&cloudUser){cloudUser=null;cache=[];gateRender();renderAll();goHub();} });
 }
 
 /* ---------- Housecall Pro customer lookup (through the hcp-lookup Supabase function; the HCP key is never in this page) ---------- */
@@ -1564,7 +1576,7 @@ function signIn(){
     cloudUser=r.data.user;cloudMsg="";refreshCloud();
   });
 }
-function signOut(){ sb.auth.signOut().then(function(){cloudUser=null;cache=[];cloudMsg="";gateRender();renderAll();}); }
+function signOut(){ sb.auth.signOut().then(function(){cloudUser=null;cache=[];cloudMsg="";gateRender();renderAll();goHub();}); }
 function renderSavedAuth(){
   var el=$("saved-auth"), main=$("saved-main");
   if(!sb){ el.innerHTML='<p class="hint" style="margin-top:4px">Saved on this device only. Clearing the browser\'s data erases them.</p>'; main.hidden=false; return; }
@@ -1616,7 +1628,7 @@ function renderSavedList(){
   }).join("");
 }
 
-document.addEventListener("keydown",function(e){ if(e.key==="Enter"&&e.target&&e.target.id==="sa-pass") signIn(); if(e.key==="Enter"&&e.target&&e.target.id==="gt-pass") gateSignIn(); });
+document.addEventListener("keydown",function(e){ if(e.key==="Enter"&&e.target&&e.target.id==="sa-pass") signIn(); });
 
 /* ---------- GREC calculator ----------
    Virginia Class 1 method (PJM-GATS Business Rules, Attachment A, Rev. 6, Appendix 5), used for Virginia AND Maryland jobs.

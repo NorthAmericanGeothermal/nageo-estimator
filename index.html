@@ -215,6 +215,9 @@
   .mini{appearance:none;cursor:pointer;min-height:42px;padding:6px 14px;border-radius:10px;border:2px solid var(--primary);background:var(--card);color:var(--primary);font-weight:700}
   .mini.danger{border-color:var(--warm);color:var(--warm)}
   [hidden]{display:none!important}
+  body.grec-only .col-left>section:not(:first-child),body.grec-only .col-right>.tabs,body.grec-only .col-right>.est,body.grec-only .col-right>#size-card,body.grec-only #act-card{display:none!important}
+  #grec-actions{display:none;margin-top:16px}body.grec-only #grec-actions{display:flex}
+  #grec-banner{margin:0 0 14px}
   .opened{background:var(--primary-soft);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
   body.gated>*:not(#gate){display:none!important}
   #gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg)}
@@ -236,6 +239,7 @@
     </div>
     <div class="rate">
       <span style="display:none">Drilling price</span><b class="num" id="rate-now" style="display:none">$4,200 per ton</b>
+      <button type="button" class="linkbtn" id="btn-grec-only">GREC score only</button>
       <button type="button" class="linkbtn" id="toggle-settings" aria-expanded="false" aria-controls="settings">Settings</button>
       <button type="button" class="linkbtn" id="toggle-saved" aria-expanded="false" aria-controls="saved">Saved estimates (0)</button>
     </div>
@@ -432,6 +436,7 @@
     </div>
   </section>
 
+  <div id="grec-banner" class="opened" hidden></div>
   <div class="layout">
     <div class="col-left">
       <section class="card">
@@ -515,6 +520,8 @@
       <section class="card" id="grec-card" data-tab="est" hidden>
         <h2 id="grec-title">GREC estimate</h2>
         <div id="grec-body"></div>
+        <div class="actions" id="grec-actions"><button type="button" class="btn" id="btn-grec-print" disabled>Print GREC score</button></div>
+        <div class="msg" id="grec-msg" role="status" aria-live="polite"></div>
       </section>
 
     </div>
@@ -567,7 +574,7 @@ var POOL = [[114, 100000.0, 50000.0, 59.31, 4485.92, 3416.0], [116, 114900.0, 14
 var DEFAULTS = {drill:4200, md:1000, ded:2500, pct:0, grecVA:90, grecMD:84, szAdd:15, szSqft:750, qAdd:5, qHeat:14, qCool:91, kwh:0.173, kwhG:0.153, hspf:7.5, seer:16, acSeer:15, afueG:88, afueP:90, afueO:80, oldCop:2.8, oldEer:10, ccf:3.3, prop:5.0, oil:5.0, kwhMD:0.214, kwhGMD:0.194, ccfMD:3.3, propMD:5.0, oilMD:5.0};   // szAdd = % added to square footage for things missed; szSqft = square feet per ton (starting value, change it to your rule of thumb)   // grecVA / grecMD = price per GREC (1 MWh) used to project GREC income. MD: Flett Exchange Maryland GREC 2026 vintage, $84.00 on 11/16/2026.
 var SHEET_DRILL = 4200;
 var S = {drill:DEFAULTS.drill, md:DEFAULTS.md, ded:DEFAULTS.ded, pct:DEFAULTS.pct, grecVA:DEFAULTS.grecVA, grecMD:DEFAULTS.grecMD, szAdd:DEFAULTS.szAdd, szSqft:DEFAULTS.szSqft,qAdd:DEFAULTS.qAdd,qHeat:DEFAULTS.qHeat,qCool:DEFAULTS.qCool,kwh:DEFAULTS.kwh,kwhG:DEFAULTS.kwhG,hspf:DEFAULTS.hspf,seer:DEFAULTS.seer,acSeer:DEFAULTS.acSeer,afueG:DEFAULTS.afueG,afueP:DEFAULTS.afueP,afueO:DEFAULTS.afueO,oldCop:DEFAULTS.oldCop,oldEer:DEFAULTS.oldEer,ccf:DEFAULTS.ccf,prop:DEFAULTS.prop,oil:DEFAULTS.oil,kwhMD:DEFAULTS.kwhMD,kwhGMD:DEFAULTS.kwhGMD,ccfMD:DEFAULTS.ccfMD,propMD:DEFAULTS.propMD,oilMD:DEFAULTS.oilMD};
-var st = {state:null, job:null, lines:[], nextId:1, mdId:null, addons:{}, upMode:"0", upCustom:0, armed:false, grec:{}, size:null, savedId:null, opened:null, delArmed:null, hcp:null, custom:[], extrasOpen:false};
+var st = {state:null, job:null, lines:[], nextId:1, mdId:null, addons:{}, upMode:"0", upCustom:0, armed:false, grec:{}, size:null, savedId:null, opened:null, delArmed:null, hcp:null, custom:[], extrasOpen:false, grecOnly:false};
 
 var JOBNAME = {RF:"Retrofit", RP:"Replacement", NC:"New construction"};
 var KINDNAME = {P:"Package", S:"Split", A:"Air Handler"};
@@ -1190,6 +1197,9 @@ document.addEventListener("click",function(e){
     t.textContent="Start over";t.classList.remove("armed");$("msg").textContent="";
     renderAll();return;
   }
+  if(t.id==="btn-grec-only"){st.grecOnly=true;st.tab="est";renderAll();window.scrollTo(0,0);return;}
+  if(t.id==="btn-grec-exit"){st.grecOnly=false;renderAll();window.scrollTo(0,0);return;}
+  if(t.id==="btn-grec-print"){makeGrecSheet();return;}
   if(t.id==="btn-sheet"){makeSheet();return;}
   if(t.id==="btn-customer"){makeCustomerSheet();return;}
   if(t.id==="btn-design"){makeDesignSheet();return;}
@@ -1707,7 +1717,7 @@ function gCompute(g){
     miles:gMiles(L.lat,L.lon,S0.lat,S0.lon),eflhH:eflhH,eflhC:eflhC,fleet:fleet};
 }
 function grecRun(rows,t){
-  if(!rows.length||!st.state) return null;
+  if(!(rows.length||st.grecOnly)||!st.state) return null;
   var r=gCompute(gG()); if(!r) return null;
   var price=st.state==="MD"?S.grecMD:S.grecVA, val=r.grecs*price;
   var out={headline:{label:"projected per year in GRECs ("+(Math.round(r.grecs*100)/100)+" GRECs at "+money(price)+" each)",value:val,fmt:"$"},
@@ -1733,13 +1743,16 @@ function gModelOptions(sel){
 }
 function renderGrec(rows,t){
   var card=$("grec-card");
-  card.hidden=!(rows.length&&st.state);
+  document.body.classList.toggle("grec-only",!!st.grecOnly);
+  var bn=$("grec-banner");
+  if(bn){ bn.hidden=!st.grecOnly; if(st.grecOnly) bn.innerHTML='<span><b>GREC score only.</b> No units or prices needed, and nothing is sold. Enter the customer if you want their name on the printout, '+(st.state?'then pick the county, square feet and heat pump model below.':'then pick Virginia or Maryland in step 1 to start.')+'</span><button type="button" class="mini" id="btn-grec-exit">Back to the full estimate</button>'; }
+  card.hidden=!((rows.length||st.grecOnly)&&st.state);
   if(card.hidden) return;
   $("grec-title").textContent="GREC estimate";
   var g=gG();
   // first time: one model row with the number of heat pumps already picked
   if(!g.fleet.length) g.fleet=[{key:"",qty:0}];
-  var unitCount=rows.filter(function(r){return r.o.kind!=="A";}).length||rows.length;
+  var unitCount=rows.length?(rows.filter(function(r){return r.o.kind!=="A";}).length||rows.length):1;
   g.fleet.forEach(function(f){if(!f.qty&&g.fleet.length===1&&!f.touched) f.qty=unitCount;});
   var active=document.activeElement&&document.activeElement.id;
   var locOpts='<option value="">Pick the county or city</option>'+G_DATA.loc.filter(function(r){return r[7]===(st.state==="MD"?"MD":"VA")||r[0]===g.loc;}).map(function(r){return '<option value="'+esc(r[0])+'"'+(r[0]===g.loc?" selected":"")+'>'+esc(r[0])+'</option>';}).join("");
@@ -1769,6 +1782,7 @@ function gSchedule(p,cls){
   return '<div class="tblwrap"><table class="'+cls+'"><thead><tr>'+M.map(function(m){return '<th>'+m+'</th>';}).join("")+'</tr></thead><tbody><tr>'+p.map(function(v){return '<td>'+v+'</td>';}).join("")+'</tr></tbody></table></div>';
 }
 function renderGrecOut(res){
+  var pb=$("btn-grec-print"); if(pb) pb.disabled=!res;
   var el=$("grec-out"); if(!el) return;
   if(!res){el.innerHTML='<div class="note">Pick the county, enter the square feet and the heat pump model to see the GREC estimate.</div>';return;}
   var o=res.out,h=o.headline,c=o.calc,L=c.loc,S0=c.stn;
@@ -2331,6 +2345,45 @@ function makeCustomerSheet(){
     '<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},400)})<\/script></body></html>';
   var slug=(cust||addr||"estimate").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40)||"estimate";
   openDoc(html,"NAGeo-customer-"+slug+".html","The customer summary opened in a new tab and the print window should appear.");
+}
+
+function makeGrecSheet(){
+  var gr=grecRun(priced(),null); if(!gr) return;
+  var o=gr.out, c=o.calc, g=gG(), S0=c.stn;
+  var cust=$("f-cust").value.trim(), addr=$("f-addr").value.trim(), pid=$("f-pid").value.trim();
+  var today=new Date().toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"});
+  var stName=st.state==="MD"?"Maryland":"Virginia";
+  var mdl=c.fleet.map(function(f){return f.q+" x WaterFurnace "+f.m.key;}).join(", ");
+  var wx=S0.name.toLowerCase().replace(/\b\w/g,function(x){return x.toUpperCase();})+" ("+Math.round(c.miles)+" miles from the home)";
+  var counted=[g.heat?"heating":"",g.cool?"cooling":""].filter(Boolean).join(" and ");
+  var html='<!doctype html><html><head><meta charset="utf-8"><title>GREC Score Estimate</title><style>'+
+    '@page{size:letter;margin:.6in}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:13px/1.45 Arial,Helvetica,sans-serif;color:#111;margin:0}'+
+    '.hd{border-bottom:4px solid #0B5D5A;padding-bottom:10px;margin-bottom:14px}.co{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#555}h1{font-size:26px;margin:2px 0 0}h3{font-size:15px;margin:0 0 6px}'+
+    '.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;margin-bottom:14px}.meta div{border-bottom:1px solid #bbb;padding:3px 0}.meta span{color:#666;font-size:11px;text-transform:uppercase;margin-right:6px}'+
+    'table{width:100%;border-collapse:collapse}td{padding:7px 4px;border-bottom:1px solid #ccc;vertical-align:top}.r{text-align:right}.s{font-size:11px;color:#555;font-weight:400}'+
+    '.score{margin:14px 0;border:2px solid #0B5D5A;border-radius:10px;padding:14px 18px;background:#eef5f4;break-inside:avoid}.score .n{font-size:44px;font-weight:700;line-height:1}.score .u{font-size:15px;color:#333;margin-left:8px}.score .v{margin-top:6px;font-size:15px}'+
+    '.sec{margin-top:16px;break-inside:avoid}.gs{width:100%;border-collapse:collapse;font-size:11px}.gs th,.gs td{text-align:center;padding:3px 1px;border:1px solid #bbb}.gs th{background:#f0f0f0}'+
+    '.ft{margin-top:18px;font-size:11px;color:#555}'+
+    '</style></head><body>'+
+    '<div class="hd"><div class="co">North American Geothermal</div><h1>Your GREC Score Estimate</h1></div>'+
+    '<div class="meta"><div><span>Prepared for</span>'+esc(cust)+'&nbsp;</div><div><span>Date</span>'+esc(today)+'</div><div style="grid-column:1/3"><span>Property</span>'+esc(addr)+'&nbsp;</div>'+(pid?'<div><span>Customer ID</span>'+esc(pid)+'</div>':'')+'</div>'+
+    '<div class="score"><span class="n">'+fmtVal(c.grecs,"n")+'</span><span class="u">GRECs per year (about '+fmtVal(c.monthly,"n")+' per month)</span>'+
+      '<div class="v">Projected value about <b>'+money0(o.value)+' per year</b> at '+money(o.price)+' per GREC ('+stName+' price)</div></div>'+
+    '<div class="sec"><h3>What this estimate is based on</h3><table><tbody>'+
+      '<tr><td>County or city</td><td class="r">'+esc(c.loc.name)+', '+(st.state==="MD"?"MD":"VA")+'</td></tr>'+
+      '<tr><td>Heated and cooled square feet</td><td class="r">'+Math.round(g.sqft).toLocaleString("en-US")+'</td></tr>'+
+      '<tr><td>Heat pump</td><td class="r">'+esc(mdl)+'</td></tr>'+
+      '<tr><td>Rated system size</td><td class="r">'+(Math.round(c.tonsRated*10)/10)+' tons</td></tr>'+
+      '<tr><td>Counted</td><td class="r">'+esc(counted)+'</td></tr>'+
+      '<tr><td>Weather used</td><td class="r">'+esc(wx)+'</td></tr>'+
+      '<tr><td>Heating and cooling degree days</td><td class="r">'+Math.round(S0.hdd).toLocaleString("en-US")+' / '+Math.round(S0.cdd).toLocaleString("en-US")+'</td></tr>'+
+    '</tbody></table></div>'+
+    '<div class="sec"><h3>Whole GRECs reported each month</h3>'+gSchedule(o.pattern,"gs")+'<p class="s">The administrator reports whole credits, so the months add up to the yearly figure over time.</p></div>'+
+    '<div class="ft">'+esc(gr.def.note)+' This is an estimate of renewable energy credits only. It is not a price quote, a proposal or a contract.</div>'+
+    '<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},400)})<\/script></body></html>';
+  var slug=(cust||addr||"grec").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40)||"grec";
+  openDoc(html,"NAGeo-grec-"+slug+".html","The GREC score opened in a new tab and the print window should appear.");
+  var gm=$("grec-msg"); if(gm) gm.textContent=$("msg").textContent;
 }
 
 renderAll();

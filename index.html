@@ -567,7 +567,7 @@ var POOL = [[114, 100000.0, 50000.0, 59.31, 4485.92, 3416.0], [116, 114900.0, 14
 var DEFAULTS = {drill:4200, md:1000, ded:2500, pct:0, grecVA:90, grecMD:84, szAdd:15, szSqft:750, qAdd:5, qHeat:14, qCool:91, kwh:0.173, kwhG:0.153, hspf:7.5, seer:16, acSeer:15, afueG:88, afueP:90, afueO:80, oldCop:2.8, oldEer:10, ccf:3.3, prop:5.0, oil:5.0, kwhMD:0.214, kwhGMD:0.194, ccfMD:3.3, propMD:5.0, oilMD:5.0};   // szAdd = % added to square footage for things missed; szSqft = square feet per ton (starting value, change it to your rule of thumb)   // grecVA / grecMD = price per GREC (1 MWh) used to project GREC income. MD: Flett Exchange Maryland GREC 2026 vintage, $84.00 on 11/16/2026.
 var SHEET_DRILL = 4200;
 var S = {drill:DEFAULTS.drill, md:DEFAULTS.md, ded:DEFAULTS.ded, pct:DEFAULTS.pct, grecVA:DEFAULTS.grecVA, grecMD:DEFAULTS.grecMD, szAdd:DEFAULTS.szAdd, szSqft:DEFAULTS.szSqft,qAdd:DEFAULTS.qAdd,qHeat:DEFAULTS.qHeat,qCool:DEFAULTS.qCool,kwh:DEFAULTS.kwh,kwhG:DEFAULTS.kwhG,hspf:DEFAULTS.hspf,seer:DEFAULTS.seer,acSeer:DEFAULTS.acSeer,afueG:DEFAULTS.afueG,afueP:DEFAULTS.afueP,afueO:DEFAULTS.afueO,oldCop:DEFAULTS.oldCop,oldEer:DEFAULTS.oldEer,ccf:DEFAULTS.ccf,prop:DEFAULTS.prop,oil:DEFAULTS.oil,kwhMD:DEFAULTS.kwhMD,kwhGMD:DEFAULTS.kwhGMD,ccfMD:DEFAULTS.ccfMD,propMD:DEFAULTS.propMD,oilMD:DEFAULTS.oilMD};
-var st = {state:null, job:null, lines:[], nextId:1, mdId:null, addons:{}, upMode:"0", upCustom:0, armed:false, grec:{}, size:null, savedId:null, opened:null, delArmed:null, hcp:null, custom:[]};
+var st = {state:null, job:null, lines:[], nextId:1, mdId:null, addons:{}, upMode:"0", upCustom:0, armed:false, grec:{}, size:null, savedId:null, opened:null, delArmed:null, hcp:null, custom:[], extrasOpen:false};
 
 var JOBNAME = {RF:"Retrofit", RP:"Replacement", NC:"New construction"};
 var KINDNAME = {P:"Package", S:"Split", A:"Air Handler"};
@@ -1065,10 +1065,10 @@ function renderEstimate(){
   }
   freshId=null;
   // add-ons
-  $("addons").innerHTML='<h3>Extras</h3>'+ADDONS.map(function(a){
+  $("addons").innerHTML='<details class="sgroup" id="extras-d"'+(st.extrasOpen?' open':'')+'><summary><b>Extras</b><span>Pump flow centers, desuperheater and more. Tap to show.</span></summary><div style="padding:0 16px 12px">'+ADDONS.map(function(a){
     var inf=ADDON_INFO[a.code];
     return '<div class="addrow"><label><input type="checkbox" data-addon="'+esc(a.code)+'"'+(st.addons[a.code]?" checked":"")+'><span>'+esc(inf.name)+(inf.note?'<span class="ls"> · '+esc(inf.note)+'</span>':'')+'</span></label><span class="ap num">'+money(a.price)+'</span></div>';
-  }).join("");
+  }).join("")+'</div></details>';
   // total
   $("total-box").innerHTML = rows.length||t.addons!==0 ? '<div class="total"><span>Estimate total</span><b class="num">'+money(t.total)+'</b></div>' : "";
   $("btn-sheet").disabled = !rows.length;
@@ -1144,6 +1144,7 @@ function applySettings(d){
 }
 try{var raw=localStorage.getItem("nageo-est-prices"); if(raw) applySettings(JSON.parse(raw));}catch(e){}
 /* ---------- events ---------- */
+document.addEventListener("toggle",function(e){ if(e.target&&e.target.id==="extras-d") st.extrasOpen=e.target.open; },true);
 document.addEventListener("click",function(e){
   var t=e.target.closest("button,input");
   if(!t) return;
